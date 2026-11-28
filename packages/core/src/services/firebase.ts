@@ -108,5 +108,7 @@ export const COLLECTIONS = {
   TRANSACTIONS: 'transactions',
   MONTHLY_SUMMARY: 'monthly_summary',
   RECURRING_EXPENSES: 'recurring_expenses',
-  CREDIT_CARDS: 'credit_cards'
+  CREDIT_CARDS: 'credit_cards',
+  PENDING_TRANSACTIONS: 'pending_transactions',
+  MERCHANT_CATEGORIES: 'merchant_categories'
 } as const

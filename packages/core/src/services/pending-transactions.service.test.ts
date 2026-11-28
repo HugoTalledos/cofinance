@@ -1,0 +1,117 @@
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { setDoc, deleteDoc, addDoc, getDocs } from 'firebase/firestore'
+import { createTransaction } from './transactions.service'
+import { updateRecurringExpense } from './recurring-expenses.service'
+import {
+  createPendingTransactions,
+  getPendingTransactions,
+  getMerchantCategories,
+  confirmPendingTransaction
+} from './pending-transactions.service'
+
+vi.mock('firebase/firestore', () => ({
+  doc: vi.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
+  collection: vi.fn((_db: unknown, col: string) => ({ path: col })),
+  query: vi.fn((ref: unknown) => ref),
+  orderBy: vi.fn(),
+  setDoc: vi.fn(),
+  addDoc: vi.fn(),
+  getDocs: vi.fn(),
+  deleteDoc: vi.fn()
+}))
+vi.mock('./firebase', () => ({
+  useFirestoreDb: () => ({}),
+  COLLECTIONS: {
+    PENDING_TRANSACTIONS: 'pending_transactions',
+    MERCHANT_CATEGORIES: 'merchant_categories'
+  }
+}))
+vi.mock('./transactions.service', () => ({ createTransaction: vi.fn() }))
+vi.mock('./recurring-expenses.service', () => ({ updateRecurringExpense: vi.fn() }))
+
+const ok = <T>(data: T) => ({ data, error: null, loading: false })
+const pending = (o: Record<string, unknown> = {}) => ({
+  id: 'p1', source: 'notification', rawText: 'x', amount: 12000, description: 'Gopass',
+  date: '2026-11-22', merchantKey: 'gopass', capturedAt: 1, ...o
+}) as any
+const input = (o: Record<string, unknown> = {}) => ({
+  type: 'expense', amount: 12400, description: 'Gopass', date: '2026-11-22',
+  categoryId: 'k2', categoryName: 'Transporte', ...o
+}) as any
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.mocked(createTransaction).mockResolvedValue(ok('t1'))
+  vi.mocked(updateRecurringExpense).mockResolvedValue(ok(true))
+})
+
+describe('createPendingTransactions', () => {
+  it('usa el id de la captura', async () => {
+    const items = [pending({ id: 'a' }), pending({ id: 'b' })]
+    const r = await createPendingTransactions(items)
+    await createPendingTransactions(items)
+    expect(r.data).toEqual(['a', 'b'])
+    expect(setDoc).toHaveBeenCalledWith({ path: 'pending_transactions/a' }, items[0])
+    expect(setDoc).toHaveBeenCalledWith({ path: 'pending_transactions/b' }, items[1])
+    expect(setDoc).toHaveBeenCalledTimes(4)
+    expect(addDoc).not.toHaveBeenCalled()
+  })
+})
+
+describe('getPendingTransactions', () => {
+  it('ordena por date desc y capturedAt desc', async () => {
+    const mk = (id: string, date: string, capturedAt: number) => ({ id, data: () => ({ date, capturedAt }) })
+    vi.mocked(getDocs).mockResolvedValue({ docs: [mk('a', '2026-11-20', 5), mk('b', '2026-11-22', 1), mk('c', '2026-11-22', 9)] } as any)
+    const r = await getPendingTransactions()
+    expect(r.data!.map(p => p.id)).toEqual(['c', 'b', 'a'])
+  })
+})
+
+describe('getMerchantCategories', () => {
+  it('devuelve un record por id', async () => {
+    vi.mocked(getDocs).mockResolvedValue({ docs: [{ id: 'gopass', data: () => ({ categoryId: 'k2' }) }] } as any)
+    const r = await getMerchantCategories()
+    expect(r.data).toEqual({ gopass: { categoryId: 'k2' } })
+  })
+})
+
+describe('confirmPendingTransaction', () => {
+  it('crea la transacción con month derivado', async () => {
+    const r = await confirmPendingTransaction(pending(), input())
+    expect(r.data).toBe('t1')
+    expect(createTransaction).toHaveBeenCalledWith({ ...input(), month: '2026-11' })
+  })
+  it('recuerda la categoría del comercio', async () => {
+    await confirmPendingTransaction(pending(), input())
+    expect(setDoc).toHaveBeenCalledWith(
+      { path: 'merchant_categories/gopass' },
+      { categoryId: 'k2', categoryName: 'Transporte', updatedAt: expect.any(Number) }
+    )
+  })
+  it('marca el recurrente', async () => {
+    await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(updateRecurringExpense).toHaveBeenCalledWith('r1', { lastPaidAt: expect.any(Number), lastPaidAmount: 12400 })
+  })
+  it('borra el pendiente al final', async () => {
+    await confirmPendingTransaction(pending(), input())
+    expect(deleteDoc).toHaveBeenCalledWith({ path: 'pending_transactions/p1' })
+  })
+  it('si createTransaction falla, no toca nada más', async () => {
+    vi.mocked(createTransaction).mockResolvedValue({ data: null, error: 'boom', loading: false })
+    const r = await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(r.error).toBe('boom')
+    expect(deleteDoc).not.toHaveBeenCalled()
+    expect(updateRecurringExpense).not.toHaveBeenCalled()
+    expect(setDoc).not.toHaveBeenCalled()
+  })
+  it('si falla la memoria o el recurrente, igual devuelve el id y borra', async () => {
+    vi.mocked(setDoc).mockRejectedValue(new Error('mem'))
+    vi.mocked(updateRecurringExpense).mockResolvedValue({ data: null, error: 'rec', loading: false })
+    const r = await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(r.data).toBe('t1')
+    expect(r.error).toBeNull()
+    expect(deleteDoc).toHaveBeenCalledWith({ path: 'pending_transactions/p1' })
+    expect(console.error).toHaveBeenCalled()
+  })
+})
