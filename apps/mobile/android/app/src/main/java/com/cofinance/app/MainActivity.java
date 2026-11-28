@@ -1,5 +1,14 @@
 package com.cofinance.app;
 
+import android.os.Bundle;
+
+import com.cofinance.app.capture.PaymentCapturePlugin;
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {}
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PaymentCapturePlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
