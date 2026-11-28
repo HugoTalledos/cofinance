@@ -4,6 +4,7 @@ import { usePendingTransactions } from '~/composables/usePendingTransactions'
 import { paymentCapture } from '~/utils/paymentCapture'
 
 const { authLoading, user } = useAuth()
+const emulatorHost = Boolean(useRuntimeConfig().public.firestoreEmulatorHost)
 const { available, checkPermission, sync } = usePendingTransactions()
 
 const syncCaptures = async () => {
@@ -35,5 +36,11 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibil
   <div>
     <app-loading-screen v-if="authLoading" />
     <NuxtPage v-else />
+    <span
+      v-if="emulatorHost"
+      class="fixed top-1 right-1 z-[9999] pointer-events-none rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide bg-amber-400 text-black"
+    >
+      EMULADOR
+    </span>
   </div>
 </template>

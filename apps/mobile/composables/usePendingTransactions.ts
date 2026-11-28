@@ -1,6 +1,8 @@
 import { ref, computed, type Ref } from 'vue'
 import {
   buildPendingTransaction,
+  parseCapture,
+  formatDateToString,
   createPendingTransactions,
   getPendingTransactions,
   deletePendingTransaction,
@@ -9,7 +11,7 @@ import {
   getCreditCards,
   getRecurringExpenses,
 } from '@cofinance/core'
-import type { PendingTransaction, TransactionInput } from '@cofinance/core'
+import type { CapturedNotification, EnrichContext, PendingTransaction, TransactionInput } from '@cofinance/core'
 import { useAuth } from '~/composables/useLogin'
 import { useSummary } from '~/composables/useSummary'
 import { paymentCapture, isCaptureAvailable } from '~/utils/paymentCapture'
@@ -22,6 +24,42 @@ const count = computed(() => pending.value.length)
 const available = isCaptureAvailable()
 
 let syncPromise: Promise<void> | null = null
+let notificationPermissionAsked = false
+
+/**
+ * Enriquece una captura; si el enriquecimiento falla, arma un pendiente mínimo
+ * con lo que se pueda leer para que el pago nunca se pierda.
+ */
+const toPending = (item: CapturedNotification, ctx: EnrichContext, uid: string): PendingTransaction => {
+  try {
+    return buildPendingTransaction(item, ctx, uid)
+  } catch (err) {
+    console.error('No se pudo enriquecer una captura; se guarda sin sugerencias', err)
+  }
+  const title = item.title ?? ''
+  const text = item.text ?? ''
+  const minimal: PendingTransaction = {
+    id: item.id,
+    source: 'unknown',
+    rawText: title + '\n' + text,
+    amount: null,
+    description: (title.trim() || text.trim()).slice(0, 60),
+    date: formatDateToString(new Date(item.postTime || Date.now())),
+    capturedAt: item.postTime || Date.now(),
+    capturedBy: uid,
+  }
+  try {
+    const parsed = parseCapture({ ...item, title, text })
+    minimal.source = parsed.source
+    minimal.amount = parsed.amount
+    minimal.description = parsed.description
+    minimal.date = parsed.date
+    if (parsed.paymentMethod) minimal.paymentMethod = parsed.paymentMethod
+  } catch (err) {
+    console.error('No se pudo leer una captura; se guarda el texto crudo', err)
+  }
+  return minimal
+}
 
 const errorMessage = (err: unknown, fallback: string) =>
   err instanceof Error ? err.message : fallback
@@ -44,6 +82,11 @@ export const usePendingTransactions = () => {
     try {
       const { granted } = await paymentCapture.isPermissionGranted()
       permissionGranted.value = granted
+      if (granted && !notificationPermissionAsked) {
+        // Para el recordatorio diario; Android solo muestra el diálogo si aún puede
+        notificationPermissionAsked = true
+        await paymentCapture.requestNotificationPermission()
+      }
     } catch (err) {
       error.value = errorMessage(err, 'Error al verificar el permiso')
     }
@@ -52,17 +95,21 @@ export const usePendingTransactions = () => {
   const enable = async (): Promise<void> => {
     if (!available) return
     try {
-      await paymentCapture.openPermissionSettings()
+      // Primero el diálogo de notificaciones (en la app); luego se sale a Ajustes
+      notificationPermissionAsked = true
       await paymentCapture.requestNotificationPermission()
+      await paymentCapture.openPermissionSettings()
     } catch (err) {
       error.value = errorMessage(err, 'Error al activar la captura')
     }
   }
 
   const fetchPending = async (): Promise<void> => {
+    const uid = user.value?.uid
+    if (!uid) return
     loading.value = true
     try {
-      const result = await getPendingTransactions()
+      const result = await getPendingTransactions(uid)
       if (result.error) {
         error.value = result.error
         return
@@ -77,8 +124,11 @@ export const usePendingTransactions = () => {
 
   const runSync = async (): Promise<void> => {
     error.value = null
+    const uid = user.value?.uid
+    if (!uid) return
     try {
-      const { items } = await paymentCapture.drainQueue()
+      const { items: drained } = await paymentCapture.drainQueue()
+      const items = drained ?? []
       if (items.length > 0) {
         const [cards, recurring, merchants] = await Promise.all([
           getCreditCards(),
@@ -86,23 +136,27 @@ export const usePendingTransactions = () => {
           getMerchantCategories(),
         ])
         const failed = cards.error || recurring.error || merchants.error
+        // Sin contexto no se guarda: las capturas siguen en la cola para el próximo intento
         if (failed) throw new Error(failed)
 
-        const ctx = {
+        const ctx: EnrichContext = {
           cards: cards.data || [],
           recurring: recurring.data || [],
           merchantCategories: merchants.data || {},
         }
-        const built = items.map(item => buildPendingTransaction(item, ctx))
+        const built = items.map(item => toPending(item, ctx, uid))
         const saved = await createPendingTransactions(built)
+        // Sin ack si falla el guardado: la cola nativa conserva las capturas
         if (saved.error) throw new Error(saved.error)
 
         await paymentCapture.ackQueue({ ids: saved.data || [] })
       }
-      await fetchPending()
-      await updateBadgeCount()
     } catch (err) {
       error.value = errorMessage(err, 'Error al sincronizar pagos capturados')
+    } finally {
+      // Siempre: lo ya guardado se muestra y el contador queda al día
+      await fetchPending()
+      await updateBadgeCount()
     }
   }
 

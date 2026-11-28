@@ -107,6 +107,9 @@ async function discardPending(p: PendingTransaction) {
       </p>
       <template v-else>
         <capture-permission-card v-if="!permissionGranted" @enable="enable" />
+        <p v-if="error" class="text-body-sm text-on-surface-variant text-center">
+          No se pudieron cargar algunos pagos. Se reintentará al volver a abrir la app.
+        </p>
         <p v-if="pending.length === 0" class="text-body-md text-on-surface-variant text-center py-8">
           No tienes pagos por confirmar
         </p>

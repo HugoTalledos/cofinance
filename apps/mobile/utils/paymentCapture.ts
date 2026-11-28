@@ -5,7 +5,8 @@ export interface PaymentCapturePlugin {
   isPermissionGranted(): Promise<{ granted: boolean }>
   openPermissionSettings(): Promise<void>
   requestNotificationPermission(): Promise<{ granted: boolean }>
-  drainQueue(): Promise<{ items: CapturedNotification[] }>
+  /** `items` puede faltar si el lado nativo falla al serializar */
+  drainQueue(): Promise<{ items?: CapturedNotification[] }>
   ackQueue(options: { ids: string[] }): Promise<void>
   setPendingCount(options: { count: number }): Promise<void>
   consumeLaunchTarget(): Promise<{ target: string | null }>
