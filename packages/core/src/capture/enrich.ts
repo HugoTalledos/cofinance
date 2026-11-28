@@ -24,7 +24,14 @@ export function normalizeMerchant(name: string): string {
   return s
 }
 
-export function buildPendingTransaction(n: CapturedNotification, ctx: EnrichContext): PendingTransaction {
+/** Nombre normalizado mínimo de un recurrente para emparejar por contención */
+const MIN_RECURRING_NAME = 4
+
+export function buildPendingTransaction(
+  n: CapturedNotification,
+  ctx: EnrichContext,
+  capturedBy = ''
+): PendingTransaction {
   const parsed = parseCapture(n)
   const p: PendingTransaction = {
     id: n.id,
@@ -34,6 +41,7 @@ export function buildPendingTransaction(n: CapturedNotification, ctx: EnrichCont
     description: parsed.description,
     date: parsed.date,
     capturedAt: n.postTime,
+    capturedBy,
   }
   if (parsed.paymentMethod) p.paymentMethod = parsed.paymentMethod
 
@@ -46,13 +54,15 @@ export function buildPendingTransaction(n: CapturedNotification, ctx: EnrichCont
     }
   }
 
-  const key = parsed.kind === 'purchase' ? normalizeMerchant(parsed.description) : ''
+  // Solo con un parser del origen: el respaldo genérico usa el título como detalle,
+  // que no identifica al comercio y contaminaría la memoria de categorías
+  const key = parsed.matched && parsed.kind === 'purchase' ? normalizeMerchant(parsed.description) : ''
   if (!key) return p
   p.merchantKey = key
 
   const recurring = ctx.recurring.find(r => {
     const rn = normalizeMerchant(r.name)
-    return rn !== '' && (key.includes(rn) || rn.includes(key))
+    return rn.length >= MIN_RECURRING_NAME && (key.includes(rn) || rn.includes(key))
   })
   if (recurring) {
     p.recurringExpenseId = recurring.id

@@ -59,8 +59,23 @@ describe('buildPendingTransaction', () => {
     const p = buildPendingTransaction(bco, { ...empty, recurring: [{ ...gopass, name: '  ' }] })
     expect(p.recurringExpenseId).toBeUndefined()
   })
+  it('respaldo genérico: sin merchantKey ni sugerencias', () => {
+    const ctx = { ...empty, recurring: [gopass], merchantCategories: { hola: { categoryId: 'k1', categoryName: 'Mercado', updatedAt: 1 } } }
+    const p = buildPendingTransaction(n('com.nu.production', 'Hola', 'Algo raro de $5.000 en Gopass'), ctx)
+    expect(p.amount).toBe(5000)
+    expect(p.merchantKey).toBeUndefined()
+    expect(p.suggestedCategoryId).toBeUndefined()
+    expect(p.recurringExpenseId).toBeUndefined()
+  })
+  it('ignora recurrentes con nombre normalizado de menos de 4 letras', () => {
+    const p = buildPendingTransaction(bco, { ...empty, recurring: [{ ...gopass, name: 'GO' }] })
+    expect(p.recurringExpenseId).toBeUndefined()
+  })
+  it('asigna capturedBy', () => {
+    expect(buildPendingTransaction(nu(), empty, 'u1').capturedBy).toBe('u1')
+  })
   it('id, rawText, capturedAt y sin undefined', () => {
-    const p = buildPendingTransaction(nu(), empty)
+    const p = buildPendingTransaction(nu(), empty, 'u1')
     expect(p.id).toBe('n1')
     expect(p.rawText).toBe('Compra aprobada por $2.950,00\nTu compra en TIENDA D1 TUNJA CR 6 por $2.950,00 con tu tarjeta terminada en 8164 ha sido aprobada.')
     expect(p.capturedAt).toBe(t)

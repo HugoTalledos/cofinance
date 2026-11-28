@@ -1,9 +1,9 @@
-import { collection, doc, setDoc, deleteDoc, getDocs, query, orderBy } from 'firebase/firestore'
+import { collection, doc, setDoc, deleteDoc, getDocs, query, where } from 'firebase/firestore'
 import { useFirestoreDb, COLLECTIONS } from './firebase'
 import { createTransaction } from './transactions.service'
-import { updateRecurringExpense } from './recurring-expenses.service'
+import { getRecurringExpenses, updateRecurringExpense } from './recurring-expenses.service'
 import type { ApiResponse, MerchantCategory, PendingTransaction, TransactionInput } from '../types'
-import { extractMonthFromDate, getCurrentTimestamp } from '../types'
+import { extractMonthFromDate, getCurrentTimestamp, parseDateString } from '../types'
 
 const emptyResponse = <T>(): ApiResponse<T> => ({ data: null, error: null, loading: false })
 
@@ -25,15 +25,16 @@ export const createPendingTransactions = async (
   return response
 }
 
-export const getPendingTransactions = async (): Promise<ApiResponse<PendingTransaction[]>> => {
+/** Pendientes del usuario. Solo un where (sin índice compuesto); se ordena en memoria. */
+export const getPendingTransactions = async (uid: string): Promise<ApiResponse<PendingTransaction[]>> => {
   const response = emptyResponse<PendingTransaction[]>()
   try {
     const db = useFirestoreDb()
     if (!db) throw new Error('Firestore no disponible')
-    const q = query(collection(db, COLLECTIONS.PENDING_TRANSACTIONS), orderBy('capturedAt', 'desc'))
+    const q = query(collection(db, COLLECTIONS.PENDING_TRANSACTIONS), where('capturedBy', '==', uid))
     const snapshot = await getDocs(q)
     const items = snapshot.docs.map(d => ({ ...d.data(), id: d.id })) as PendingTransaction[]
-    // Orden estable: conserva capturedAt desc dentro de la misma fecha
+    // date desc y, dentro de la misma fecha, capturedAt desc
     response.data = items.sort((a, b) =>
       a.date === b.date ? b.capturedAt - a.capturedAt : a.date < b.date ? 1 : -1
     )
@@ -106,21 +107,47 @@ export const confirmPendingTransaction = async (
 
   if (pending.recurringExpenseId) {
     try {
-      const marked = await updateRecurringExpense(pending.recurringExpenseId, {
-        lastPaidAt: getCurrentTimestamp(),
-        lastPaidAmount: input.amount
-      })
-      if (marked.error) console.error('No se pudo marcar el gasto recurrente', marked.error)
+      await markRecurringPaid(pending.recurringExpenseId, input)
     } catch (error) {
       console.error('No se pudo marcar el gasto recurrente', error)
     }
   }
 
-  try {
-    if (!db) throw new Error('Firestore no disponible')
-    await deleteDoc(doc(db, COLLECTIONS.PENDING_TRANSACTIONS, pending.id))
-  } catch (error) {
-    console.error('No se pudo borrar el pendiente', error)
+  if (!(await deletePendingDoc(pending.id))) {
+    // Un reintento: si queda, el pendiente reaparece y el usuario puede descartarlo
+    if (!(await deletePendingDoc(pending.id))) {
+      console.error('No se pudo borrar el pendiente tras reintentar', pending.id)
+    }
   }
   return response
+}
+
+/** Marca el recurrente con la fecha del pago, salvo que ya tenga un pago más reciente. */
+const markRecurringPaid = async (recurringId: string, input: TransactionInput): Promise<void> => {
+  const list = await getRecurringExpenses()
+  if (list.error || !list.data) {
+    console.error('No se pudo leer el gasto recurrente; no se marca', list.error)
+    return
+  }
+  const existing = list.data.find(r => r.id === recurringId)
+  if (!existing) return
+  const paidAt = parseDateString(input.date).getTime()
+  if (existing.lastPaidAt && existing.lastPaidAt > paidAt) return
+  const marked = await updateRecurringExpense(recurringId, {
+    lastPaidAt: paidAt,
+    lastPaidAmount: input.amount
+  })
+  if (marked.error) console.error('No se pudo marcar el gasto recurrente', marked.error)
+}
+
+const deletePendingDoc = async (id: string): Promise<boolean> => {
+  try {
+    const db = useFirestoreDb()
+    if (!db) throw new Error('Firestore no disponible')
+    await deleteDoc(doc(db, COLLECTIONS.PENDING_TRANSACTIONS, id))
+    return true
+  } catch (error) {
+    console.error('No se pudo borrar el pendiente', error)
+    return false
+  }
 }

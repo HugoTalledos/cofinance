@@ -18,6 +18,8 @@ export interface PendingTransaction {
   recurringExpenseId?: string
   recurringExpenseName?: string
   capturedAt: number
+  /** uid del usuario que sincronizó la captura */
+  capturedBy: string
 }
 
 /** Categoría recordada para un comercio (clave = merchantKey) */

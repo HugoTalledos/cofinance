@@ -26,22 +26,22 @@ export function parseCapture(n: CapturedNotification): ParsedPayment {
   if (source === 'nu') {
     const p = body.match(NU_PURCHASE)
     if (p) {
-      return { source, kind: 'purchase', amount: parseAmount(p[2]), description: p[1].trim(), date: defaultDate, paymentMethod: 'credit_card' }
+      return { source, kind: 'purchase', amount: parseAmount(p[2]), description: p[1].trim(), date: defaultDate, paymentMethod: 'credit_card', matched: true }
     }
     const t = body.match(NU_TRANSFER)
     if (t) {
-      return { source, kind: 'transfer', amount: parseAmount(body), description: `${t[1].trim()} (${t[2].trim()})`, date: defaultDate, paymentMethod: 'debit_card' }
+      return { source, kind: 'transfer', amount: parseAmount(body), description: `${t[1].trim()} (${t[2].trim()})`, date: defaultDate, paymentMethod: 'debit_card', matched: true }
     }
   } else if (source === 'nequi') {
     const m = body.match(NEQUI_TRANSFER)
     if (m) {
-      return { source, kind: 'transfer', amount: parseAmount(m[1]), description: 'Envío de plata', date: defaultDate, paymentMethod: 'debit_card' }
+      return { source, kind: 'transfer', amount: parseAmount(m[1]), description: 'Envío de plata', date: defaultDate, paymentMethod: 'debit_card', matched: true }
     }
   } else if (source === 'bancoomeva') {
     const m = body.match(BANCOOMEVA)
     if (m) {
       const paymentMethod: PaymentMethod = /^cr/i.test(m[1]) ? 'credit_card' : 'debit_card'
-      return { source, kind: 'purchase', amount: parseAmount(m[6]), description: m[5].trim(), date: `${m[2]}-${m[3]}-${m[4]}`, paymentMethod }
+      return { source, kind: 'purchase', amount: parseAmount(m[6]), description: m[5].trim(), date: `${m[2]}-${m[3]}-${m[4]}`, paymentMethod, matched: true }
     }
   }
 
@@ -52,5 +52,6 @@ export function parseCapture(n: CapturedNotification): ParsedPayment {
     amount: parseAmount(body),
     description: title || n.text.trim().slice(0, 60),
     date: defaultDate,
+    matched: false,
   }
 }

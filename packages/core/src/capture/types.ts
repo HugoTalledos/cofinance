@@ -17,4 +17,6 @@ export interface ParsedPayment {
   description: string
   date: string // YYYY-MM-DD
   paymentMethod?: PaymentMethod
+  /** true si lo reconoció un parser del origen; false en el respaldo genérico */
+  matched: boolean
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest'
-import { setDoc, deleteDoc, addDoc, getDocs } from 'firebase/firestore'
+import { setDoc, deleteDoc, addDoc, getDocs, where } from 'firebase/firestore'
 import { createTransaction } from './transactions.service'
-import { updateRecurringExpense } from './recurring-expenses.service'
+import { getRecurringExpenses, updateRecurringExpense } from './recurring-expenses.service'
 import {
   createPendingTransactions,
   getPendingTransactions,
@@ -13,7 +13,7 @@ vi.mock('firebase/firestore', () => ({
   doc: vi.fn((_db: unknown, col: string, id: string) => ({ path: `${col}/${id}` })),
   collection: vi.fn((_db: unknown, col: string) => ({ path: col })),
   query: vi.fn((ref: unknown) => ref),
-  orderBy: vi.fn(),
+  where: vi.fn(),
   setDoc: vi.fn(),
   addDoc: vi.fn(),
   getDocs: vi.fn(),
@@ -27,7 +27,7 @@ vi.mock('./firebase', () => ({
   }
 }))
 vi.mock('./transactions.service', () => ({ createTransaction: vi.fn() }))
-vi.mock('./recurring-expenses.service', () => ({ updateRecurringExpense: vi.fn() }))
+vi.mock('./recurring-expenses.service', () => ({ getRecurringExpenses: vi.fn(), updateRecurringExpense: vi.fn() }))
 
 const ok = <T>(data: T) => ({ data, error: null, loading: false })
 const pending = (o: Record<string, unknown> = {}) => ({
@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.mocked(createTransaction).mockResolvedValue(ok('t1'))
   vi.mocked(updateRecurringExpense).mockResolvedValue(ok(true))
+  vi.mocked(getRecurringExpenses).mockResolvedValue(ok([{ id: 'r1', name: 'Gopass' }]) as any)
 })
 
 describe('createPendingTransactions', () => {
@@ -63,8 +64,13 @@ describe('getPendingTransactions', () => {
   it('ordena por date desc y capturedAt desc', async () => {
     const mk = (id: string, date: string, capturedAt: number) => ({ id, data: () => ({ date, capturedAt }) })
     vi.mocked(getDocs).mockResolvedValue({ docs: [mk('a', '2026-11-20', 5), mk('b', '2026-11-22', 1), mk('c', '2026-11-22', 9)] } as any)
-    const r = await getPendingTransactions()
+    const r = await getPendingTransactions('u1')
     expect(r.data!.map(p => p.id)).toEqual(['c', 'b', 'a'])
+  })
+  it('filtra por capturedBy', async () => {
+    vi.mocked(getDocs).mockResolvedValue({ docs: [] } as any)
+    await getPendingTransactions('u1')
+    expect(where).toHaveBeenCalledWith('capturedBy', '==', 'u1')
   })
 })
 
@@ -91,7 +97,42 @@ describe('confirmPendingTransaction', () => {
   })
   it('marca el recurrente', async () => {
     await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
-    expect(updateRecurringExpense).toHaveBeenCalledWith('r1', { lastPaidAt: expect.any(Number), lastPaidAmount: 12400 })
+    expect(updateRecurringExpense).toHaveBeenCalledWith('r1', {
+      lastPaidAt: new Date(2026, 10, 22).getTime(), lastPaidAmount: 12400
+    })
+  })
+  it('no pisa un pago más reciente del recurrente', async () => {
+    vi.mocked(getRecurringExpenses).mockResolvedValue(
+      ok([{ id: 'r1', name: 'Gopass', lastPaidAt: new Date(2026, 10, 25).getTime() }]) as any)
+    await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(updateRecurringExpense).not.toHaveBeenCalled()
+  })
+  it('actualiza si el pago previo del recurrente es más viejo', async () => {
+    vi.mocked(getRecurringExpenses).mockResolvedValue(
+      ok([{ id: 'r1', name: 'Gopass', lastPaidAt: new Date(2026, 9, 22).getTime() }]) as any)
+    await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(updateRecurringExpense).toHaveBeenCalled()
+  })
+  it('si no se pueden leer los recurrentes, no marca y no falla', async () => {
+    vi.mocked(getRecurringExpenses).mockResolvedValue({ data: null, error: 'net', loading: false })
+    const r = await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(r.data).toBe('t1')
+    expect(updateRecurringExpense).not.toHaveBeenCalled()
+    expect(console.error).toHaveBeenCalled()
+  })
+  it('reintenta una vez el borrado del pendiente', async () => {
+    vi.mocked(deleteDoc).mockRejectedValueOnce(new Error('x'))
+    const r = await confirmPendingTransaction(pending(), input())
+    expect(r.data).toBe('t1')
+    expect(deleteDoc).toHaveBeenCalledTimes(2)
+  })
+  it('si el reintento también falla, igual devuelve el id', async () => {
+    vi.mocked(deleteDoc).mockRejectedValue(new Error('x'))
+    const r = await confirmPendingTransaction(pending(), input())
+    expect(r.data).toBe('t1')
+    expect(r.error).toBeNull()
+    expect(deleteDoc).toHaveBeenCalledTimes(2)
+    expect(console.error).toHaveBeenCalled()
   })
   it('borra el pendiente al final', async () => {
     await confirmPendingTransaction(pending(), input())
@@ -101,6 +142,7 @@ describe('confirmPendingTransaction', () => {
     vi.mocked(createTransaction).mockResolvedValue({ data: null, error: 'boom', loading: false })
     const r = await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
     expect(r.error).toBe('boom')
+    expect(getRecurringExpenses).not.toHaveBeenCalled()
     expect(deleteDoc).not.toHaveBeenCalled()
     expect(updateRecurringExpense).not.toHaveBeenCalled()
     expect(setDoc).not.toHaveBeenCalled()
