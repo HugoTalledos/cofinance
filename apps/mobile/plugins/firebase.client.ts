@@ -6,6 +6,10 @@ import { configureFirebase } from '@cofinance/core'
  */
 export default defineNuxtPlugin(() => {
   const config = useRuntimeConfig().public
+  const firestoreEmulatorHost = (config.firestoreEmulatorHost as string) || undefined
+  if (firestoreEmulatorHost) {
+    console.warn('[cofinance] Firestore → emulador', firestoreEmulatorHost)
+  }
   configureFirebase({
     apiKey: config.firebaseApiKey as string,
     authDomain: config.firebaseAuthDomain as string,
@@ -13,5 +17,5 @@ export default defineNuxtPlugin(() => {
     storageBucket: config.firebaseStorageBucket as string,
     messagingSenderId: config.firebaseMessagingSenderId as string,
     appId: config.firebaseAppId as string
-  })
+  }, { firestoreEmulatorHost })
 })

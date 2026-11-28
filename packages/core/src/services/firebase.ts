@@ -1,18 +1,23 @@
 import { initializeApp, type FirebaseApp, type FirebaseOptions, getApps } from 'firebase/app'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import { getFirestore, connectFirestoreEmulator, type Firestore } from 'firebase/firestore'
 import { getAuth, type Auth } from 'firebase/auth'
 
 let app: FirebaseApp | null = null
 let db: Firestore | null = null
 let auth: Auth | null = null
 let firebaseOptions: FirebaseOptions | null = null
+let firestoreEmulatorHost: string | undefined
 
 /**
  * Registra la configuración de Firebase. Cada app la llama una vez al arrancar
  * (en mobile: plugins/firebase.client.ts) antes de usar cualquier servicio.
  */
-export const configureFirebase = (options: FirebaseOptions): void => {
+export const configureFirebase = (
+  options: FirebaseOptions,
+  dev?: { firestoreEmulatorHost?: string }
+): void => {
   firebaseOptions = options
+  firestoreEmulatorHost = dev?.firestoreEmulatorHost
 }
 
 /**
@@ -56,6 +61,10 @@ export const getFirestoreInstance = (): Firestore | null => {
     const firebaseApp = initializeFirebase()
     if (firebaseApp) {
       db = getFirestore(firebaseApp)
+      if (firestoreEmulatorHost) {
+        const [host, port] = firestoreEmulatorHost.split(':')
+        connectFirestoreEmulator(db, host, Number(port))
+      }
     }
   }
   return db
