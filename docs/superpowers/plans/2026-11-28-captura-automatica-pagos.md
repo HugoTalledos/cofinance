@@ -32,6 +32,36 @@
 
 ---
 
+### Task 0: Emulador de Firestore para desarrollo
+
+Objetivo: probar todo (web dev y APK de depuración) sin tocar la base real. Auth sigue siendo la real (Google Sign-In nativo); solo Firestore apunta al emulador, que acepta los tokens reales sin validar la firma.
+
+**Files:**
+- Modify: `packages/core/src/services/firebase.ts`
+- Modify: `apps/mobile/plugins/firebase.client.ts`, `apps/mobile/nuxt.config.ts` (`runtimeConfig.public.firestoreEmulatorHost: process.env.NUXT_PUBLIC_FIRESTORE_EMULATOR_HOST`), `apps/mobile/.env.example`
+- Modify: `apps/mobile/capacitor.config.ts`
+- Create: `firebase.json`, `firestore.emulator.rules`, `scripts/seed-emulator.mjs`
+- Modify: `package.json` raíz (scripts), `.gitignore` (`.emulator-data`)
+- Test: `packages/core/src/services/firebase.test.ts`
+
+**Interfaces:**
+- Produces: `configureFirebase(options: FirebaseOptions, dev?: { firestoreEmulatorHost?: string }): void`. `firestoreEmulatorHost` tiene la forma `"host:puerto"`. Si viene, `getFirestoreInstance` llama `connectFirestoreEmulator(db, host, Number(port))` una sola vez, justo después de `getFirestore`.
+
+- [ ] **Step 1: Failing test**: con `firebase/firestore` y `firebase/app` en mock y `window` definido (`vi.stubGlobal('window', {})`): `configureFirebase(opts, { firestoreEmulatorHost: '192.168.1.20:8080' })` y luego llamar dos veces a `getFirestoreInstance()` → `connectFirestoreEmulator` se llama una vez con `(db, '192.168.1.20', 8080)`. Sin `dev`, no se llama. (Reiniciar módulos entre tests con `vi.resetModules()` porque el singleton es de módulo.)
+- [ ] **Step 2:** `npm test -w packages/core -- firebase` → FAIL.
+- [ ] **Step 3: Implement** el cambio en `firebase.ts`. En el plugin de Nuxt, pasar `{ firestoreEmulatorHost: config.firestoreEmulatorHost || undefined }` y, si viene, `console.warn('[cofinance] Firestore → emulador', host)` para que sea evidente.
+- [ ] **Step 4: Emulator config**
+  - `firebase.json`: `{ "firestore": { "rules": "firestore.emulator.rules" }, "emulators": { "firestore": { "host": "0.0.0.0", "port": 8080 }, "ui": { "enabled": true, "port": 4000 }, "singleProjectMode": true } }`
+  - `firestore.emulator.rules`: comentario inicial `// SOLO EMULADOR. No desplegar.` + `allow read, write: if request.auth != null;` para todos los documentos. No crear `.firebaserc`: así `firebase deploy` falla sin `--project` y no puede pisar las reglas reales por accidente.
+  - Scripts en la raíz: `"emulators": "node scripts/emulators.mjs"` y `"emulators:seed": "node scripts/seed-emulator.mjs"`. `scripts/emulators.mjs` lee `NUXT_PUBLIC_FIREBASE_PROJECT_ID` de `apps/mobile/.env`, crea `.emulator-data` si no existe y ejecuta `npx -y firebase-tools@14 emulators:start --only firestore --project <id> --import ./.emulator-data --export-on-exit`. Agregarlo a la lista de Files.
+  - `scripts/seed-emulator.mjs`: sin dependencias. Usa `fetch` contra `http://localhost:8080/v1/projects/<id>/databases/(default)/documents/<col>?documentId=<id>` con `Authorization: Bearer owner` (omite las reglas en el emulador). Crea: categorías `Mercado`, `Transporte`, `Comida` (`budget`, `userId: 'seed'`, `createdAt`), tarjetas `{ bank: 'Nu' }` y `{ bank: 'Bancoomeva' }`, y el recurrente `Gopass` en `Transporte`. Es idempotente porque usa ids fijos.
+  - `.env.example`: documentar `NUXT_PUBLIC_FIRESTORE_EMULATOR_HOST=` (vacío = base real; `localhost:8080` para `npm run dev`; `<IP-LAN-del-Mac>:8080` para el APK en el celular).
+- [ ] **Step 5: APK contra el emulador**: en `capacitor.config.ts`, si `process.env.NUXT_PUBLIC_FIRESTORE_EMULATOR_HOST` tiene valor, agregar `android: { allowMixedContent: true }` y `server: { cleartext: true }`. El WebView sirve en https y el emulador en http, así que esto evita que el WebView bloquee la conexión. Sin la variable, la config queda igual que hoy.
+- [ ] **Step 6: Verify**: `npm test -w packages/core && npm run typecheck -w packages/core`. Luego `npm run emulators` en segundo plano, `npm run emulators:seed` y comprobar con `curl -s http://localhost:8080/v1/projects/<id>/databases/(default)/documents/categories -H 'Authorization: Bearer owner'`, que debe listar las 3 categorías. Detener el emulador.
+- [ ] **Step 7: Commit**: `git commit -m "chore: firestore emulator for local development"`
+
+---
+
 ### Task 1: Parsers de notificaciones (core)
 
 **Files:**
@@ -245,6 +275,7 @@ git commit -m "feat(core): pending transactions and merchant category services"
   - `openPermissionSettings() → void`, con `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`
   - `drainQueue() → { items: CapturedNotification[] }`, sin borrar nada
   - `ackQueue({ ids: string[] }) → void`, que borra esos ids
+  - `simulateCapture({ packageName, title, text }) → { queued: boolean }`: **solo si `BuildConfig.DEBUG`** (en release rechaza con `"no disponible"`). Pasa por el mismo filtro que una notificación real, con `postTime = System.currentTimeMillis()`. Sirve para probar sin pagos reales desde Chrome DevTools (`chrome://inspect`): `Capacitor.Plugins.PaymentCapture.simulateCapture({...})`
   - `CaptureQueue` (estático, `synchronized`, SharedPreferences `payment_capture`, clave `queue`, JSONArray): `add(ctx, JSONObject)`, `list(ctx)`, `remove(ctx, Set<String>)`, `size(ctx)`
 
 - [ ] **Step 1: Manifest**
@@ -261,7 +292,7 @@ Dentro de `<application>`:
 
 - [ ] **Step 2: Implement `PaymentNotificationListener.onNotificationPosted`**
 
-Ignorar los resúmenes de grupo (`FLAG_GROUP_SUMMARY`) y los paquetes fuera de la lista de Global Constraints. En las apps de SMS, ignorar si el texto no contiene `Bancoomeva` (sin distinguir mayúsculas). Texto: `EXTRA_BIG_TEXT` con respaldo en `EXTRA_TEXT`; título: `EXTRA_TITLE`. Ignorar si el texto no contiene `\$\s?\d`. Saltar si ya hay en la cola un item con el mismo `packageName|title|text` y `postTime` menos de 120 000 ms anterior (Android republica las notificaciones actualizadas). `id` = SHA-256 hexadecimal de `packageName|title|text|postTime`. Sin `Log` del contenido.
+Extraer la lógica a un método estático `static boolean handle(Context ctx, String packageName, String title, String text, long postTime)`, que reutiliza `simulateCapture`. Ignorar los resúmenes de grupo (`FLAG_GROUP_SUMMARY`) y los paquetes fuera de la lista de Global Constraints. En las apps de SMS, ignorar si el texto no contiene `Bancoomeva` (sin distinguir mayúsculas). Texto: `EXTRA_BIG_TEXT` con respaldo en `EXTRA_TEXT`; título: `EXTRA_TITLE`. Ignorar si el texto no contiene `\$\s?\d`. Saltar si ya hay en la cola un item con el mismo `packageName|title|text` y `postTime` menos de 120 000 ms anterior (Android republica las notificaciones actualizadas). `id` = SHA-256 hexadecimal de `packageName|title|text|postTime`. Sin `Log` del contenido.
 
 - [ ] **Step 3: Implement `CaptureQueue` and `PaymentCapturePlugin`**
 
@@ -419,11 +450,13 @@ git commit -m "feat(mobile): pending payments inbox"
 
 ### Task 8: Verificación en el dispositivo
 
-Requiere el celular del usuario. Antes, el usuario agrega en la consola de Firebase las reglas para `pending_transactions` y `merchant_categories`, con el mismo alcance que `transactions`.
+Requiere el celular del usuario. Primero todo contra el emulador (Tarea 0); la base real solo se toca en el paso 7.
 
-- [ ] **Step 1:** `npm run android:build`, instalar y activar el permiso desde `/pendientes`.
+- [ ] **Step 1:** `npm run emulators` + `npm run emulators:seed`. Poner en `apps/mobile/.env` `NUXT_PUBLIC_FIRESTORE_EMULATOR_HOST=<IP-LAN-del-Mac>:8080`, con el celular en la misma red. `npm run android:build`, instalar y activar el permiso desde `/pendientes`. La consola debe mostrar el aviso `Firestore → emulador`.
+- [ ] **Step 1b:** Desde `chrome://inspect`, llamar `simulateCapture` con los cuatro textos de la Tarea 1 y además un paquete no permitido (debe devolver `queued: false`). Volver a la app y revisar los pendientes en la UI del emulador (`http://localhost:4000`).
 - [ ] **Step 2:** Confirmar los nombres de paquete. Si una notificación real no aparece, agregar temporalmente un `Log.d` que registre **solo** `sbn.getPackageName()`, corregir la lista en Java y en `CAPTURE_SOURCES`, y quitar el log.
 - [ ] **Step 3:** Hacer un pago real o recibir una notificación por cada origen (Nu compra, Nu envío, Nequi, SMS Bancoomeva). Abrir la app y comprobar los pendientes y sus campos.
 - [ ] **Step 4:** Confirmar uno, editar otro y descartar otro. Verificar el historial, el resumen, el recurrente GOPASS marcado como pagado y la categoría sugerida en el siguiente pago del mismo comercio.
 - [ ] **Step 5:** Para probar el aviso, cambiar temporalmente la hora de `ReminderScheduler` a unos minutos adelante. Comprobar que aparece con pendientes, que no aparece sin ellos y que al tocarlo abre `/pendientes`. Restaurar las 21:00.
-- [ ] **Step 6:** Subir la versión en `apps/mobile/package.json` y en `android/app/build.gradle` (`versionName`/`versionCode`). Hacer el commit.
+- [ ] **Step 6:** Pasar a la base real: el usuario agrega en la consola de Firebase las reglas para `pending_transactions` y `merchant_categories`, con el mismo alcance que `transactions`. Vaciar `NUXT_PUBLIC_FIRESTORE_EMULATOR_HOST`, recompilar y comprobar con un pago real que el pendiente llega.
+- [ ] **Step 7:** Subir la versión en `apps/mobile/package.json` y en `android/app/build.gradle` (`versionName`/`versionCode`). Hacer el commit.
