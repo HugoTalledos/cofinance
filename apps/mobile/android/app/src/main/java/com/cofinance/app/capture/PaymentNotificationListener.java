@@ -7,7 +7,6 @@ import android.text.TextUtils;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -50,26 +49,30 @@ public class PaymentNotificationListener extends NotificationListenerService {
                 sbn.getPostTime());
     }
 
-    /** Aplica el filtro y encola. Devuelve true si se encoló. */
-    static boolean handle(Context ctx, String packageName, String title, String text, long postTime) {
+    /**
+     * Decisión pura del filtro (sin Android): paquete en la lista, SMS solo si menciona
+     * Bancoomeva, y un monto "$<dígito>" en título o texto (igual que el parser TS).
+     */
+    static boolean passesFilter(String packageName, String title, String text) {
         if (packageName == null) return false;
-        if (title == null) title = "";
-        if (text == null) text = "";
         boolean isSms = SMS_PACKAGES.contains(packageName);
         if (!isSms && !BANK_PACKAGES.contains(packageName)) return false;
-        if (isSms && !text.toLowerCase(Locale.ROOT).contains("bancoomeva")) return false;
-        if (!AMOUNT.matcher(text).find()) return false;
+        String body = (title == null ? "" : title) + "\n" + (text == null ? "" : text);
+        if (isSms && !body.toLowerCase(Locale.ROOT).contains("bancoomeva")) return false;
+        return AMOUNT.matcher(body).find();
+    }
+
+    /** Aplica el filtro y encola. Devuelve true si se encoló. */
+    static boolean handle(Context ctx, String packageName, String title, String text, long postTime) {
+        if (title == null) title = "";
+        if (text == null) text = "";
+        if (!passesFilter(packageName, title, text)) return false;
 
         String key = packageName + "|" + title + "|" + text;
+        String hash = sha256(key);
         synchronized (CaptureQueue.class) {
-            JSONArray queue = CaptureQueue.list(ctx);
-            for (int i = 0; i < queue.length(); i++) {
-                JSONObject o = queue.optJSONObject(i);
-                if (o == null) continue;
-                String k = o.optString("packageName") + "|" + o.optString("title") + "|" + o.optString("text");
-                long delta = postTime - o.optLong("postTime");
-                if (k.equals(key) && delta >= 0 && delta < DUPLICATE_WINDOW_MS) return false;
-            }
+            // El mapa "recent" sobrevive al ack: una re-publicación tras confirmar no duplica
+            if (CaptureQueue.isRecent(ctx, hash, postTime, DUPLICATE_WINDOW_MS)) return false;
             try {
                 JSONObject item = new JSONObject();
                 item.put("id", sha256(key + "|" + postTime));
@@ -81,6 +84,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
             } catch (JSONException e) {
                 return false;
             }
+            CaptureQueue.rememberRecent(ctx, hash, postTime, DUPLICATE_WINDOW_MS);
         }
         ReminderScheduler.schedule(ctx);
         return true;

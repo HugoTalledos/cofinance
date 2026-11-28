@@ -50,7 +50,13 @@ public class PaymentCapturePlugin extends Plugin {
     @PluginMethod
     public void drainQueue(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("items", JSArray.from(CaptureQueue.list(getContext())));
+        // JSArray.from() espera un arreglo Java y devuelve null con un JSONArray
+        try {
+            ret.put("items", new JSArray(CaptureQueue.list(getContext()).toString()));
+        } catch (org.json.JSONException e) {
+            call.reject("No se pudo leer la cola");
+            return;
+        }
         call.resolve(ret);
     }
 
