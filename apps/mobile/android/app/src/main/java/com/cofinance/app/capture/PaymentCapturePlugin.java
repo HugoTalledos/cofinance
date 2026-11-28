@@ -1,6 +1,9 @@
 package com.cofinance.app.capture;
 
+import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.provider.Settings;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -11,15 +14,19 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
-
-import org.json.JSONArray;
-import org.json.JSONException;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.util.HashSet;
 import java.util.Set;
 
-@CapacitorPlugin(name = "PaymentCapture")
+@CapacitorPlugin(
+        name = "PaymentCapture",
+        permissions = {
+                @Permission(strings = {Manifest.permission.POST_NOTIFICATIONS}, alias = "notifications")
+        })
 public class PaymentCapturePlugin extends Plugin {
 
     @PluginMethod
@@ -74,6 +81,50 @@ public class PaymentCapturePlugin extends Plugin {
                 System.currentTimeMillis());
         JSObject ret = new JSObject();
         ret.put("queued", queued);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setPendingCount(PluginCall call) {
+        Integer count = call.getInt("count");
+        if (count == null) {
+            call.reject("count requerido");
+            return;
+        }
+        getContext().getSharedPreferences(CaptureQueue.PREFS, Context.MODE_PRIVATE)
+                .edit().putInt("pendingCount", Math.max(0, count)).apply();
+        ReminderScheduler.schedule(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications") == PermissionState.GRANTED) {
+            resolveGranted(call, true);
+            return;
+        }
+        requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+    }
+
+    @PermissionCallback
+    private void notificationPermissionCallback(PluginCall call) {
+        resolveGranted(call, getPermissionState("notifications") == PermissionState.GRANTED);
+    }
+
+    private static void resolveGranted(PluginCall call, boolean granted) {
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumeLaunchTarget(PluginCall call) {
+        android.content.SharedPreferences prefs =
+                getContext().getSharedPreferences(CaptureQueue.PREFS, Context.MODE_PRIVATE);
+        String target = prefs.getString("launchTarget", null);
+        if (target != null) prefs.edit().remove("launchTarget").apply();
+        JSObject ret = new JSObject();
+        ret.put("target", target == null ? JSObject.NULL : target);
         call.resolve(ret);
     }
 }

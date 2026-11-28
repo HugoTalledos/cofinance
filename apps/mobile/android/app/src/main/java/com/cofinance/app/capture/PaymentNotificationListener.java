@@ -3,6 +3,7 @@ package com.cofinance.app.capture;
 import android.app.Notification;
 import android.content.Context;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
@@ -42,7 +43,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
         if (extras == null) return;
         CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
         CharSequence text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
-        if (text == null) text = extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (TextUtils.isEmpty(text)) text = extras.getCharSequence(Notification.EXTRA_TEXT);
         handle(getApplicationContext(), pkg,
                 title == null ? "" : title.toString(),
                 text == null ? "" : text.toString(),
@@ -81,6 +82,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
                 return false;
             }
         }
+        ReminderScheduler.schedule(ctx);
         return true;
     }
 
