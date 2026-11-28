@@ -27,7 +27,7 @@ export interface MovementPayload {
 export interface MovementFormValue {
   categoryId: string;
   detail: string;
-  value: number;
+  value: number | null;
   date: string;
   type: 'income' | 'expense' | 'card_payment';
   paymentMethod?: PaymentMethod;

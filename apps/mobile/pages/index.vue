@@ -14,6 +14,7 @@ const {
   currentMonth,
 } = useSummary()
 const { pendingTotal, fetchExpenses } = useRecurringExpenses()
+const { count: pendingCount } = usePendingTransactions()
 
 onMounted(async () => {
   await Promise.all([fetchCurrentMonthSummary(), fetchExpenses()])
@@ -178,6 +179,15 @@ const isDimmed = (key: SectionKey) => selectedKey.value !== null && selectedKey.
     <div class="w-full min-w-0 shrink-0 snap-start px-0.5 pt-2"><CardConsumption :period-key="currentMonth || getCurrentBillingPeriodKey()" :period-label="periodLabel" /></div>
     </div>
     <div class="flex flex-col items-center gap-2 -mt-3"><div class="flex gap-3"><button v-for="(label,index) in ['Resumen','Tarjetas']" :key="label" type="button" :aria-current="activeSlide===index ? 'true' : undefined" class="px-3 py-2 rounded-full text-label-sm" :class="activeSlide===index ? 'bg-primary-container text-white' : 'bg-surface-container text-on-surface-variant'" @click="goToSlide(index)">{{ label }}</button></div><p class="text-[11px] text-slate-500">{{ activeSlide === 0 ? 'Desliza a la izquierda para ver el consumo por tarjeta' : 'Desliza a la derecha para volver al resumen' }}</p></div>
+
+    <NuxtLink
+      v-if="pendingCount > 0"
+      to="/pendientes"
+      class="w-full h-12 bg-surface-container text-on-surface rounded-lg text-body-md font-medium flex items-center justify-between px-4 active:scale-[0.98] transition-transform duration-150"
+    >
+      <span>{{ pendingCount === 1 ? '1 pago por confirmar' : `${pendingCount} pagos por confirmar` }}</span>
+      <app-icon name="arrow-up-right" />
+    </NuxtLink>
 
     <NuxtLink
       to="/registrar"

@@ -32,6 +32,7 @@ export default defineNuxtConfig({
   routeRules: {
     '/': { prerender: true },
     '/registrar': { prerender: true },
-    '/recurrentes': { prerender: true }
+    '/recurrentes': { prerender: true },
+    '/pendientes': { prerender: true }
   }
 })
