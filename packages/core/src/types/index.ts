@@ -8,6 +8,7 @@ export * from './transaction'
 export * from './monthly-summary'
 export * from './recurring-expense'
 export * from './credit-card'
+export * from './pending-transaction'
 
 // Exportar funciones helper
 export * from './helpers'
