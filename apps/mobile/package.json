@@ -1,6 +1,6 @@
 {
   "name": "cofinance-mobile",
-  "version": "2.1.1",
+  "version": "2.2.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "android:build": "nuxi generate && cap sync && cap open android"
+    "android:build": "node ../../scripts/check-android-env.mjs && nuxi generate && cap sync && cap open android"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.2.0",

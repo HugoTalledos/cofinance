@@ -40,23 +40,7 @@ async function createMovement() {
     return
   }
 
-  const body = {
-    userId: user.value?.uid || '',
-    username: user.value?.displayName || '',
-    categoryId: payload.type === 'income' ? '' : payload.category.id,
-    categoryName: payload.type === 'income' ? '' : payload.category.name,
-    amount: payload.value,
-    description: payload.detail,
-    date: payload.date.toISOString(),
-    month: '',
-    type: payload.type,
-    // Firestore rechaza campos undefined: en ingresos el campo no se envía
-    ...(payload.paymentMethod && { paymentMethod: payload.paymentMethod }),
-    ...(payload.creditCard && {
-      creditCardId: payload.creditCard.id,
-      creditCardBank: payload.creditCard.bank,
-    }),
-  }
+  const body = movementToTransaction(payload, user.value, 'iso')
   saving.value = true
   const success = await addTransaction(body)
   saving.value = false

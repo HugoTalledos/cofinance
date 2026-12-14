@@ -50,3 +50,4 @@ export {
   deleteMonthlySummary
 } from './summary.service'
 export * from './card-payments.service'
+export * from './pending-transactions.service'
