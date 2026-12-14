@@ -54,7 +54,7 @@
 
 ---
 
-### Tarea 1: Tipos y saldo del bolsillo (core)
+### Task 1: Tipos y saldo del bolsillo (core)
 
 **Files:**
 - Modify: `packages/core/src/types/category.ts`, `packages/core/src/types/transaction.ts`, `packages/core/src/index.ts`
@@ -94,7 +94,7 @@
 - [ ] **Step 5: Commit**
   `git commit -m "feat(core): pocket fields and balance"`
 
-### Tarea 2: Totales del periodo, barra del resumen y filtro de historial (core)
+### Task 2: Totales del periodo, barra del resumen y filtro de historial (core)
 
 **Files:**
 - Modify: `packages/core/src/analytics/period.ts`, `period.test.ts`, `history.ts`, `history.test.ts`
@@ -129,7 +129,7 @@
 - [ ] **Step 5: Commit**
   `git commit -m "feat(core): pocket spending in period totals and history"`
 
-### Tarea 3: Edición de movimientos y configuración del bolsillo (core)
+### Task 3: Edición de movimientos y configuración del bolsillo (core)
 
 **Files:**
 - Modify: `packages/core/src/editing/transaction-edit.ts`, `transaction-edit.test.ts`, `category-form.ts`, `category-form.test.ts`
@@ -154,7 +154,7 @@
 - [ ] **Step 4:** `npm test -w packages/core && npm run typecheck -w packages/core` → PASS. Correr también `npm test -w apps/web`, porque la web usa `validateEditForm` → PASS
 - [ ] **Step 5: Commit** `git commit -m "feat(core): edit source pocket and pocket settings form"`
 
-### Tarea 4: Servicio de saldos de bolsillos (core)
+### Task 4: Servicio de saldos de bolsillos (core)
 
 **Files:**
 - Create: `packages/core/src/services/pockets.service.ts` y exportarlo en `services/index.ts`
@@ -170,7 +170,7 @@
 - [ ] **Step 2: Verificar** `npm run typecheck -w packages/core` → sin errores.
 - [ ] **Step 3: Commit** `git commit -m "feat(core): load pocket balances"`
 
-### Tarea 5: Web — configurar bolsillos en categorías
+### Task 5: Web — configurar bolsillos en categorías
 
 **Files:**
 - Modify: `apps/web/components/categories/CategoryPanel.vue`, `apps/web/composables/useCategoriesAdmin.ts`
@@ -187,7 +187,7 @@
 - [ ] **Step 2: Verificar** `npm test -w apps/web && npx nuxi typecheck apps/web` → PASS. A mano, con `npm run dev:web` y los emuladores: configurar «Ahorro» con 1.000.000 y la fecha de hoy, reabrir la categoría y comprobar que los valores se conservan.
 - [ ] **Step 3: Commit** `git commit -m "feat(web): configure pockets from categories"`
 
-### Tarea 6: Móvil — selector «Sale de» al registrar
+### Task 6: Móvil — selector «Sale de» al registrar
 
 **Files:**
 - Create: `apps/mobile/composables/usePockets.ts` (exportarlo en `composables/index.ts`)
@@ -215,7 +215,7 @@
   - registrarlo desde Disponible → el documento no tiene ninguno de los dos.
 - [ ] **Step 5: Commit** `git commit -m "feat(mobile): choose source pocket on debit expenses"`
 
-### Tarea 7: Móvil — resumen rediseñado (opción C)
+### Task 7: Móvil — resumen rediseñado (opción C)
 
 **Files:**
 - Modify: `apps/mobile/composables/useSummary.ts`, `apps/mobile/pages/index.vue`
@@ -232,7 +232,7 @@
 - [ ] **Step 3: Verificar** `npx vue-tsc --noEmit` → sin errores. A mano, con `npm run dev` y los números de la spec (ingreso 6M, egreso desde Disponible 2,1M, egreso desde bolsillo 800k, aporte 1M, recurrente pendiente 700k) → «Libre para gastar $2.200.000» y «Gastaste en total $2.900.000».
 - [ ] **Step 4: Commit** `git commit -m "feat(mobile): summary without ring, with pocket spending"`
 
-### Tarea 8: Móvil — slide «Bolsillos»
+### Task 8: Móvil — slide «Bolsillos»
 
 **Files:**
 - Create: `apps/mobile/components/summary/PocketBalances.vue`
@@ -254,7 +254,7 @@
 - [ ] **Step 3: Verificar** `npx vue-tsc --noEmit` → sin errores. A mano: las tres pestañas se desplazan, y un saldo coincide con `computePocketBalance` para los datos de prueba.
 - [ ] **Step 4: Commit** `git commit -m "feat(mobile): pockets slide on home"`
 
-### Tarea 9: Web — KPI, filtro de historial y edición por bolsillo
+### Task 9: Web — KPI, filtro de historial y edición por bolsillo
 
 **Files:**
 - Modify: `apps/web/composables/useDashboardData.ts`, `apps/web/components/dashboard/KpiCards.vue`, `apps/web/components/history/HistoryFilters.vue`, `apps/web/components/history/EditTransactionPanel.vue`, `apps/web/pages/historial.vue` (para pasar las categorías si no llegan)
@@ -271,7 +271,7 @@
   - editar uno a Disponible borra los dos campos del documento en Firestore.
 - [ ] **Step 5: Commit** `git commit -m "feat(web): pocket KPI, filter and edit"`
 
-### Tarea 10: Verificación completa
+### Task 10: Verificación completa
 
 - [ ] **Step 1:** `npm test -w packages/core && npm test -w apps/web && npm run typecheck -w packages/core && (cd apps/mobile && npx vue-tsc --noEmit)` → todo en PASS, sin errores.
 - [ ] **Step 2:** De punta a punta con los emuladores (`npm run emulators` + `npm run emulators:seed`):
