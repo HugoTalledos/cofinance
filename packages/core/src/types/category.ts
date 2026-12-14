@@ -15,6 +15,12 @@ export interface Category {
    * dinero restante pero no cuentan como gastado. Ausente equivale a false.
    */
   isSaving?: boolean
+  /** Bolsillo (solo con isSaving): saldo entero COP en trackingStartDate */
+  openingBalance?: number
+  /** Bolsillo: fecha YYYY-MM-DD desde la que se sigue el saldo */
+  trackingStartDate?: string
+  /** Bolsillo: banco donde vive, solo informativo */
+  bank?: string
   /** Marca de tiempo de archivado. Ausente = categoría activa. */
   archivedAt?: number
 }

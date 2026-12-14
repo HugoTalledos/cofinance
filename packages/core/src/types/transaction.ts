@@ -26,6 +26,10 @@ export interface Transaction {
   creditCardId?: string
   /** Banco de la tarjeta, denormalizado para leer sin otra consulta */
   creditCardBank?: string
+  /** Solo en egresos con débito: categoría de ahorro (bolsillo) de la que salió el dinero. Ausente = Disponible */
+  sourcePocketId?: string
+  /** Nombre del bolsillo, denormalizado */
+  sourcePocketName?: string
   createdAt: number
   category?: Record<string, any>
 }
@@ -69,4 +73,4 @@ export interface TransactionQueryOptions {
 }
 
 /** Campos opcionales de tarjeta que se pueden borrar del documento */
-export type RemovableTransactionField = 'creditCardId' | 'creditCardBank'
+export type RemovableTransactionField = 'creditCardId' | 'creditCardBank' | 'sourcePocketId' | 'sourcePocketName'
