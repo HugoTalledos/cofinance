@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { activeCategories } from '@cofinance/core'
+import { activeCategories, selectablePockets } from '@cofinance/core'
 import type { Category, CreditCard, HistoryFilters, PaymentFilter } from '@cofinance/core'
 
 const props = defineProps<{
@@ -10,17 +10,23 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: HistoryFilters] }>()
 
 const categoryOptions = computed(() => activeCategories(props.categories))
+const pocketOptions = computed(() => selectablePockets(props.categories))
 
 const update = (patch: Partial<HistoryFilters>) => emit('update:modelValue', { ...props.modelValue, ...patch })
 
 const paymentValue = computed(() => {
   const p = props.modelValue.payment
-  return p.kind === 'card' ? `card:${p.creditCardId}` : p.kind
+  if (p.kind === 'card') return `card:${p.creditCardId}`
+  if (p.kind === 'pocket') return `pocket:${p.pocketId}`
+  return p.kind
 })
 const onPayment = (e: Event) => {
   const v = (e.target as HTMLSelectElement).value
   const payment: PaymentFilter =
-    v === 'debit' ? { kind: 'debit' } : v.startsWith('card:') ? { kind: 'card', creditCardId: v.slice(5) } : { kind: 'all' }
+    v === 'debit' ? { kind: 'debit' }
+      : v.startsWith('card:') ? { kind: 'card', creditCardId: v.slice(5) }
+        : v.startsWith('pocket:') ? { kind: 'pocket', pocketId: v.slice(7) }
+          : { kind: 'all' }
   update({ payment })
 }
 const onCategory = (e: Event) => update({ categoryId: (e.target as HTMLSelectElement).value || null })
@@ -57,6 +63,7 @@ const selectClass =
       <option value="all">Todos los medios</option>
       <option value="debit">Débito</option>
       <option v-for="card in creditCards" :key="card.id" :value="`card:${card.id}`">{{ card.bank }}</option>
+      <option v-for="pocket in pocketOptions" :key="pocket.id" :value="`pocket:${pocket.id}`">Desde {{ pocket.name }}</option>
     </select>
     <div class="flex items-center gap-1 p-0.5 rounded-lg bg-surface-container">
       <button

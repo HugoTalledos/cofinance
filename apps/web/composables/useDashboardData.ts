@@ -101,9 +101,11 @@ export function useDashboardData(periodKey: Ref<string>, creditCardId: Ref<strin
     const prev = previousTotals.value
     const spent = sumAmounts(currentSpending.value)
     const prevSpent = sumAmounts(previousSpending.value)
+    // Respeta el filtro de tarjeta: un gasto desde bolsillo es con débito
+    const fromPockets = sumAmounts(currentSpending.value.filter(tx => tx.sourcePocketId))
     return {
       income: { value: cur.income, change: percentChange(cur.income, prev.income) },
-      spent: { value: spent, change: percentChange(spent, prevSpent) },
+      spent: { value: spent, change: percentChange(spent, prevSpent), fromPockets },
       saved: { value: cur.saved, change: percentChange(cur.saved, prev.saved) },
       remaining: { value: cur.remaining, change: percentChange(cur.remaining, prev.remaining) }
     }

@@ -2,7 +2,7 @@
 import type { Kpi } from '~/composables/useDashboardData'
 
 const props = defineProps<{
-  kpis: { income: Kpi; spent: Kpi; saved: Kpi; remaining: Kpi }
+  kpis: { income: Kpi; spent: Kpi & { fromPockets: number }; saved: Kpi; remaining: Kpi }
   cardBank: string | null
   loading: boolean
   error?: string | null
@@ -15,7 +15,8 @@ const items = computed(() => [
     label: `Gastos del periodo${props.cardBank ? ` · ${props.cardBank}` : ''}`,
     icon: 'arrow_upward',
     kpi: props.kpis.spent,
-    upIsBad: true
+    upIsBad: true,
+    note: props.kpis.spent.fromPockets > 0 ? `incluye ${formatCOP(props.kpis.spent.fromPockets)} desde bolsillos` : null
   },
   { label: 'Apartado', icon: 'savings', kpi: props.kpis.saved, upIsBad: false }
 ])
@@ -48,6 +49,7 @@ const tone = (change: number, upIsBad: boolean) => {
         <div v-else class="text-numeric-lg font-numeric-lg text-neutral-900 font-semibold tracking-tight">
           {{ formatCOP(item.kpi.value) }}
         </div>
+        <p v-if="!loading && 'note' in item && item.note" class="text-body-sm text-neutral-500 mt-1">{{ item.note }}</p>
       </div>
       <div class="flex items-center justify-between pt-2 border-t border-slate-100 min-h-[2rem]">
         <template v-if="!loading && item.kpi.change !== null">
