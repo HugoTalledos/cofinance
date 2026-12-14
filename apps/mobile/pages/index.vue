@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CardConsumption from '~/components/summary/CardConsumption.vue'
+import PocketBalances from '~/components/summary/PocketBalances.vue'
 import AppShell from '~/components/AppShell/AppShell.vue'
 import { useSummary } from '~/composables/useSummary'
 import { useRecurringExpenses } from '~/composables/useRecurringExpenses'
@@ -53,6 +54,12 @@ const rows = computed(() => [
   { key: 'free' as const, label: 'Libre', value: totalFree.value },
 ])
 
+const SLIDE_HINTS = [
+  'Desliza a la izquierda para ver tarjetas y bolsillos',
+  'Desliza para ver tus bolsillos o volver al resumen',
+  'Desliza a la derecha para volver a tarjetas y resumen',
+]
+
 const slides = ref<HTMLElement | null>(null)
 const activeSlide = ref(0)
 function goToSlide(index: number) { slides.value?.scrollTo({left: index * slides.value.clientWidth, behavior: 'smooth'}) }
@@ -62,7 +69,7 @@ function updateSlide() { if (slides.value) activeSlide.value = Math.round(slides
 
 <template>
   <app-shell>
-    <div ref="slides" class="flex overflow-x-auto snap-x snap-mandatory w-full min-w-0 items-start [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Resumen y consumo por tarjeta" @scroll.passive="updateSlide">
+    <div ref="slides" class="flex overflow-x-auto snap-x snap-mandatory w-full min-w-0 items-start [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Resumen, tarjetas y bolsillos" @scroll.passive="updateSlide">
     <div class="w-full min-w-0 shrink-0 snap-start px-0.5">
     <section class="mt-2 bg-surface-container-lowest border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col">
       <span class="text-label-sm text-on-surface-variant uppercase">Libre para gastar</span>
@@ -116,8 +123,9 @@ function updateSlide() { if (slides.value) activeSlide.value = Math.round(slides
     </section>
     </div>
     <div class="w-full min-w-0 shrink-0 snap-start px-0.5 pt-2"><CardConsumption :period-key="currentMonth || getCurrentBillingPeriodKey()" :period-label="periodLabel" /></div>
+    <div class="w-full min-w-0 shrink-0 snap-start px-0.5 pt-2"><PocketBalances /></div>
     </div>
-    <div class="flex flex-col items-center gap-2 -mt-3"><div class="flex gap-3"><button v-for="(label,index) in ['Resumen','Tarjetas']" :key="label" type="button" :aria-current="activeSlide===index ? 'true' : undefined" class="px-3 py-2 rounded-full text-label-sm" :class="activeSlide===index ? 'bg-primary-container text-white' : 'bg-surface-container text-on-surface-variant'" @click="goToSlide(index)">{{ label }}</button></div><p class="text-[11px] text-slate-500">{{ activeSlide === 0 ? 'Desliza a la izquierda para ver el consumo por tarjeta' : 'Desliza a la derecha para volver al resumen' }}</p></div>
+    <div class="flex flex-col items-center gap-2 -mt-3"><div class="flex gap-3"><button v-for="(label,index) in ['Resumen','Tarjetas','Bolsillos']" :key="label" type="button" :aria-current="activeSlide===index ? 'true' : undefined" class="px-3 py-2 rounded-full text-label-sm" :class="activeSlide===index ? 'bg-primary-container text-white' : 'bg-surface-container text-on-surface-variant'" @click="goToSlide(index)">{{ label }}</button></div><p class="text-[11px] text-slate-500">{{ SLIDE_HINTS[activeSlide] }}</p></div>
 
     <NuxtLink
       v-if="captureAvailable && !capturePermissionGranted"
