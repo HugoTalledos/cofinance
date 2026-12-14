@@ -3,7 +3,7 @@ import { usePockets } from '~/composables/usePockets'
 
 const { pockets, savingCategories, balances, loading, error, fetchPockets } = usePockets()
 
-onMounted(fetchPockets)
+onMounted(() => fetchPockets())
 
 const configuredIds = computed(() => new Set(pockets.value.map(p => p.id)))
 const unconfigured = computed(() => savingCategories.value.filter(c => !configuredIds.value.has(c.id)))
@@ -16,7 +16,7 @@ const total = computed(() => pockets.value.reduce((sum, p) => sum + (balances.va
     <p v-if="loading && !pockets.length" role="status" class="py-16 text-center">Cargando bolsillos…</p>
     <div v-else-if="error" role="alert" class="py-10 text-center text-error">
       <p>{{ error }}</p>
-      <button type="button" class="underline mt-3" @click="fetchPockets">Reintentar</button>
+      <button type="button" class="underline mt-3" @click="fetchPockets({ force: true })">Reintentar</button>
     </div>
     <template v-else>
       <p v-if="!pockets.length" class="py-6 text-body-sm text-on-surface-variant">Configura tus bolsillos desde Categorías en la web</p>

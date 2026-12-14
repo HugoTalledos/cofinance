@@ -25,7 +25,8 @@ export {
   getRecentTransactions,
   getCategorySpentInMonth,
   getMonthlyTotal,
-  countTransactions
+  countTransactions,
+  getTransactionsWhereIn
 } from './transactions.service'
 
 // Servicios de gastos recurrentes

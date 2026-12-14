@@ -407,3 +407,35 @@ export const countTransactions = async (filters: TransactionFilters): Promise<nu
     return 0
   }
 }
+
+/** Firestore admite como máximo 30 valores en un filtro 'in' */
+const IN_LIMIT = 30
+
+/**
+ * Movimientos cuyo `field` está en `values`, desde `dateFrom`, ordenados por fecha descendente.
+ * Parte `values` en bloques de 30. Requiere un índice compuesto `field + date (desc)`:
+ * si falta, Firestore responde con un error que incluye el enlace para crearlo.
+ */
+export const getTransactionsWhereIn = async (
+  field: 'categoryId' | 'sourcePocketId',
+  values: string[],
+  dateFrom: string
+): Promise<ApiResponse<Transaction[]>> => {
+  const response: ApiResponse<Transaction[]> = { data: null, error: null, loading: false }
+  try {
+    const db = useFirestoreDb()
+    if (!db) throw new Error('Firestore database not initialized')
+    const transactionsRef = collection(db, COLLECTIONS.TRANSACTIONS)
+    const chunks: string[][] = []
+    for (let i = 0; i < values.length; i += IN_LIMIT) chunks.push(values.slice(i, i + IN_LIMIT))
+    const snapshots = await Promise.all(chunks.map(chunk =>
+      getDocs(query(transactionsRef, where(field, 'in', chunk), where('date', '>=', dateFrom), orderBy('date', 'desc')))
+    ))
+    response.data = snapshots.flatMap(snapshot =>
+      snapshot.docs.map(d => ({ id: d.id, ...d.data() }) as Transaction)
+    )
+  } catch (error) {
+    response.error = error instanceof Error ? error.message : 'Error al obtener las transacciones'
+  }
+  return response
+}

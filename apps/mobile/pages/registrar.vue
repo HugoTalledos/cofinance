@@ -51,7 +51,7 @@ async function createMovement() {
   saving.value = false
   if (success) {
     showToast('Registro agregado')
-    fetchPockets()
+    fetchPockets({ force: true })
     setTimeout(async () => await refreshSummary(), 500)
     navigateTo('/')
     return
