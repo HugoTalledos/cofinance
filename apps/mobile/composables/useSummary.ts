@@ -27,6 +27,8 @@ import {
 const currentSummary: Ref<MonthlySummary | null> = ref(null)
 const currentTotalIncome: Ref<number> = ref(0)
 const currentTotalSaved: Ref<number> = ref(0)
+const currentTotalRemaining: Ref<number> = ref(0)
+const currentTotalFromPockets: Ref<number> = ref(0)
 
 /**
  * Composable para gestión de resúmenes mensuales
@@ -76,6 +78,8 @@ export const useSummary = () => {
 
     currentTotalIncome.value = totals.income
     currentTotalSaved.value = totals.saved
+    currentTotalRemaining.value = totals.remaining
+    currentTotalFromPockets.value = totals.fromPockets
 
     return {
       id: `billing_${periodKey}`,
@@ -150,7 +154,10 @@ export const useSummary = () => {
   /** Dinero apartado en categorías de ahorro: no disponible, pero tampoco gastado */
   const totalSaved = computed(() => currentTotalSaved.value)
 
-  const totalRemaining = computed(() => totalIncome.value - totalSpent.value - totalSaved.value)
+  /** Pagado desde bolsillos: cuenta como gastado pero no baja el restante */
+  const totalFromPockets = computed(() => currentTotalFromPockets.value)
+
+  const totalRemaining = computed(() => currentTotalRemaining.value)
 
   const totalRemainingFormatted = computed(() => formatCurrency(totalRemaining.value))
 
@@ -465,6 +472,7 @@ export const useSummary = () => {
     totalIncome,
     totalIncomeFormatted,
     totalSaved,
+    totalFromPockets,
     totalRemaining,
     totalRemainingFormatted,
 
