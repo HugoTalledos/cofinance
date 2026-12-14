@@ -6,7 +6,7 @@ COPY apps/mcp/package.json apps/mcp/
 COPY apps/mobile/package.json apps/mobile/
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
-RUN npm ci
+RUN npm ci -w apps/mcp -w packages/core --include-workspace-root --ignore-scripts
 COPY packages/core packages/core
 COPY apps/mcp apps/mcp
 RUN npm run build -w apps/mcp

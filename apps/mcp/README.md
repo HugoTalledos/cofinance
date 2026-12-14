@@ -78,7 +78,7 @@ Notas:
 - `--allow-unauthenticated` es necesario porque Claude se conecta desde internet; el acceso lo controla OAuth más `ALLOWED_EMAILS`.
 - Antes, construye y sube la imagen a Artifact Registry (`docker build -f apps/mcp/Dockerfile ...` y `docker push`, o `gcloud builds submit` con un `cloudbuild.yaml` que use `-f apps/mcp/Dockerfile` desde la raíz).
 - `NODE_ENV=production` es obligatorio.
-- Con `NODE_ENV=production` el servidor usa `trust proxy` de 1 salto (Cloud Run directo). Si pones un balanceador externo delante, hay que revisarlo en `src/app.ts`.
+- Con la autenticación activa (sin `MCP_DEV_NO_AUTH`) el servidor usa `trust proxy` de 1 salto (Cloud Run directo). Si pones un balanceador externo delante, hay que revisarlo en `src/app.ts`.
 - `PUBLIC_BASE_URL` debe coincidir con la URL real del servicio; si Cloud Run te asigna la URL, despliega una vez, ajusta la variable y el redirect de Google, y vuelve a desplegar.
 
 ### Reglas de Firestore (recomendación)
