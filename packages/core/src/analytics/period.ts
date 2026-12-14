@@ -7,6 +7,8 @@ export interface PeriodTotals {
   income: number
   spent: number
   saved: number
+  /** Gastos pagados desde un bolsillo: cuentan en spent pero no bajan remaining */
+  fromPockets: number
   remaining: number
   /** Incluye categorías de ahorro; omite egresos sin categoryId */
   spentByCategory: Record<string, number>
@@ -23,6 +25,7 @@ export const computePeriodTotals = (
   let income = 0
   let spent = 0
   let saved = 0
+  let fromPockets = 0
   const spentByCategory: Record<string, number> = {}
 
   for (const tx of transactions) {
@@ -32,13 +35,46 @@ export const computePeriodTotals = (
     }
     if (!isExpense(tx)) continue
     if (tx.categoryId && saving.has(tx.categoryId)) saved += tx.amount
-    else spent += tx.amount
+    else {
+      spent += tx.amount
+      if (tx.sourcePocketId) fromPockets += tx.amount
+    }
     if (tx.categoryId) {
       spentByCategory[tx.categoryId] = (spentByCategory[tx.categoryId] ?? 0) + tx.amount
     }
   }
 
-  return { income, spent, saved, remaining: income - spent - saved, spentByCategory }
+  return { income, spent, saved, fromPockets, remaining: income - spent - saved + fromPockets, spentByCategory }
+}
+
+export type SummaryBarKey = 'spent' | 'saved' | 'pending' | 'free'
+
+/**
+ * Tramos de la barra del resumen sobre los ingresos. Se recortan en orden
+ * (gastado → apartado → por pagar → libre) para no desbordar si los egresos superan los ingresos.
+ */
+export const computeSummaryBar = (t: {
+  income: number
+  spentFromAvailable: number
+  saved: number
+  pending: number
+}): { key: SummaryBarKey; value: number }[] => {
+  if (t.income <= 0) return []
+  let left = t.income
+  const take = (value: number): number => {
+    const v = Math.max(0, Math.min(value, left))
+    left -= v
+    return v
+  }
+  const spent = take(t.spentFromAvailable)
+  const saved = take(t.saved)
+  const pending = take(t.pending)
+  return [
+    { key: 'spent', value: spent },
+    { key: 'saved', value: saved },
+    { key: 'pending', value: pending },
+    { key: 'free', value: left },
+  ]
 }
 
 export const getSpendingTransactions = (

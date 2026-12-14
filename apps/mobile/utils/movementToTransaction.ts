@@ -27,5 +27,9 @@ export function movementToTransaction(
       creditCardId: payload.creditCard.id,
       creditCardBank: payload.creditCard.bank,
     }),
+    ...(payload.sourcePocket && {
+      sourcePocketId: payload.sourcePocket.id,
+      sourcePocketName: payload.sourcePocket.name,
+    }),
   }
 }

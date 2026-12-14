@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { reactive, computed, ref } from 'vue'
-import type { Category, MovementPayload, MovementFormValue } from './CreateMovementForm.type'
+import { reactive, computed, ref, watch } from 'vue'
+import type { Category, MovementPayload, MovementFormValue, PocketOption } from './CreateMovementForm.type'
 import { useToast } from '~/components/Toast/useToast'
 import { formatDateToString, cardToday, validateCardPayment, isCardConfigured } from '@cofinance/core'
 import type { PaymentMethod, CreditCard } from '@cofinance/core'
 
 const { showToast } = useToast()
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   categories: Category[]
   creditCards: CreditCard[]
+  pockets?: PocketOption[]
   initialValue?: MovementFormValue
   lockType?: boolean
-}>()
+}>(), { pockets: () => [] })
 
 const TYPE_OPTIONS = [
   { label: 'Egreso', value: 'expense', icon: 'arrow-up-right' },
@@ -32,7 +33,9 @@ const initialState = () => ({
   value: props.initialValue?.value ?? null as number | null,
   date: props.initialValue?.date ?? '',
   paymentMethod: props.initialValue?.paymentMethod ?? 'credit_card' as PaymentMethod,
-  creditCardId: props.initialValue?.creditCardId ?? ''
+  creditCardId: props.initialValue?.creditCardId ?? '',
+  /** '' = Disponible */
+  sourcePocketId: props.initialValue?.sourcePocketId ?? ''
 })
 
 const form = reactive(initialState())
@@ -52,12 +55,33 @@ const requiresCreditCard = computed(() =>
   form.type === 'card_payment' || (form.type === 'expense' && form.paymentMethod === 'credit_card' && props.creditCards.length > 0)
 )
 
+// Solo los egresos con débito pueden salir de un bolsillo
+const allowsPocket = computed(() => form.type === 'expense' && form.paymentMethod === 'debit_card')
+
+const selectedPocket = computed(() =>
+  allowsPocket.value ? props.pockets.find(pocket => pocket.id === form.sourcePocketId) : undefined
+)
+
+function selectPocket(id: string) {
+  form.sourcePocketId = id
+  // Un gasto desde un bolsillo hacia otra categoría de ahorro sería un traspaso: fuera de alcance
+  if (id && selectedCategory.value?.isSaving) form.categoryId = ''
+}
+
+// Al volver a débito con un bolsillo ya elegido, una categoría de ahorro elegida en otro medio se limpia
+watch(selectedPocket, pocket => {
+  if (pocket && selectedCategory.value?.isSaving) form.categoryId = ''
+})
+
 const categorySearch = ref('')
 
 const filteredCategories = computed(() => {
   const query = categorySearch.value.trim().toLowerCase()
-  if (!query) return props.categories
-  return props.categories.filter(category => category.name.toLowerCase().includes(query))
+  const available = selectedPocket.value
+    ? props.categories.filter(category => !category.isSaving)
+    : props.categories
+  if (!query) return available
+  return available.filter(category => category.name.toLowerCase().includes(query))
 })
 
 const formattedValue = computed({
@@ -89,6 +113,7 @@ const isValid = computed(() => {
     return Boolean(form.detail && form.value && form.value > 0)
   }
   if (requiresCreditCard.value && !selectedCreditCard.value) return false
+  if (selectedPocket.value && selectedCategory.value?.isSaving) return false
   return Boolean(selectedCategory.value && form.detail && form.value && form.value > 0)
 })
 
@@ -110,6 +135,9 @@ const submit = (): MovementPayload | null => {
     ...(form.type === 'expense' && { paymentMethod: form.paymentMethod }),
     ...(requiresCreditCard.value && selectedCreditCard.value && {
       creditCard: { id: selectedCreditCard.value.id, bank: selectedCreditCard.value.bank }
+    }),
+    ...(selectedPocket.value && {
+      sourcePocket: { id: selectedPocket.value.id, name: selectedPocket.value.name }
     }),
   }
 }
@@ -233,6 +261,39 @@ defineExpose({ submit, reset })
           {{ option.label }}
         </button>
       </div>
+    </section>
+
+    <section v-if="allowsPocket" class="flex flex-col gap-2">
+      <p class="text-label-sm uppercase text-outline">Sale de</p>
+      <div role="radiogroup" aria-label="Sale de" class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          role="radio"
+          :aria-checked="!selectedPocket"
+          class="px-3 py-1.5 rounded-full text-label-md font-semibold transition-all active:scale-[0.98]"
+          :class="!selectedPocket
+            ? 'bg-black text-white'
+            : 'border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface'"
+          @click="selectPocket('')"
+        >
+          Disponible
+        </button>
+        <button
+          v-for="pocket in pockets"
+          :key="pocket.id"
+          type="button"
+          role="radio"
+          :aria-checked="selectedPocket?.id === pocket.id"
+          class="px-3 py-1.5 rounded-full text-label-md font-semibold transition-all active:scale-[0.98]"
+          :class="selectedPocket?.id === pocket.id
+            ? 'bg-black text-white'
+            : 'border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:text-on-surface'"
+          @click="selectPocket(pocket.id)"
+        >
+          {{ pocket.name }}<template v-if="pocket.balance !== null"> · <span :class="pocket.balance < 0 && selectedPocket?.id !== pocket.id ? 'text-error' : ''">{{ formatCurrency(pocket.balance) }}</span></template>
+        </button>
+      </div>
+      <p v-if="!pockets.length" class="text-body-sm text-on-surface-variant">Configura tus bolsillos desde Categorías en la web</p>
     </section>
 
     <section v-if="requiresCreditCard" class="flex flex-col gap-2">

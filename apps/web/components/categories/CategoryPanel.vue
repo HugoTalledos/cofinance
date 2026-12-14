@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import {
   buildCategoryUpdate,
+  buildPocketSettingsUpdate,
+  cardToday,
+  toPocketSettingsForm,
+  validatePocketSettings,
+  type PocketSettingsForm,
   toCategoryEditForm,
   validateCategoryCreate,
   validateCategoryEdit,
@@ -16,6 +21,7 @@ const props = defineProps<{
   categories: Category[]
   create: (form: CategoryCreateForm) => Promise<string | null>
   update: (category: Category, form: CategoryEditForm) => Promise<string | null>
+  savePocket: (category: Category, form: PocketSettingsForm) => Promise<{ saved: boolean; error: string | null }>
 }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 
@@ -25,12 +31,19 @@ const createForm = ref<CategoryCreateForm>({ name: '', icon: '', budget: null, i
 const editForm = ref<CategoryEditForm>({ icon: '', budget: null })
 const saving = ref(false)
 const saveError = ref<string | null>(null)
+const pocketForm = ref<PocketSettingsForm>({ openingBalance: null, trackingStartDate: '', bank: '' })
+const pocketSaving = ref(false)
+const pocketMessage = ref<{ text: string; error: boolean } | null>(null)
 
 watch(
   () => [props.mode, props.category] as const,
   () => {
     createForm.value = { name: '', icon: '', budget: null, isSaving: false }
     editForm.value = props.category ? toCategoryEditForm(props.category) : { icon: '', budget: null }
+    pocketForm.value = props.category
+      ? toPocketSettingsForm(props.category)
+      : { openingBalance: null, trackingStartDate: '', bank: '' }
+    pocketMessage.value = null
     saving.value = false
     saveError.value = null
   },
@@ -60,6 +73,35 @@ const canSave = computed(() => {
   }
   return false
 })
+
+const isPocket = computed(() => isEdit.value && props.category?.isSaving === true)
+
+// Saldo inicial: input numérico nativo para admitir negativos (igual que las tarjetas)
+const openingBalanceInput = computed({
+  get: () => pocketForm.value.openingBalance ?? '',
+  set: (v: number | string) => {
+    pocketForm.value.openingBalance = v === '' || v === null ? null : Number(v)
+  }
+})
+
+const pocketValidation = computed(() => validatePocketSettings(pocketForm.value, cardToday()))
+
+const canSavePocket = computed(() =>
+  !pocketSaving.value &&
+  props.category !== null &&
+  pocketValidation.value === null &&
+  Object.keys(buildPocketSettingsUpdate(props.category, pocketForm.value)).length > 0
+)
+
+const savePocket = async () => {
+  if (!props.category || !canSavePocket.value) return
+  pocketSaving.value = true
+  const result = await props.savePocket(props.category, pocketForm.value)
+  pocketSaving.value = false
+  pocketMessage.value = result.error
+    ? { text: result.error, error: true }
+    : { text: 'Bolsillo guardado', error: false }
+}
 
 const close = () => {
   if (saving.value) return
@@ -163,6 +205,35 @@ const readonlyClass =
           </label>
           <p class="text-body-sm text-neutral-500 mt-1">Su dinero se aparta del restante y no cuenta como gasto.</p>
         </div>
+
+        <section v-if="isPocket" class="pt-4 border-t border-outline-variant/30 space-y-3" aria-label="Bolsillo">
+          <div>
+            <p class="text-body-sm font-semibold text-neutral-900">Bolsillo</p>
+            <p class="text-body-sm text-neutral-500">Saldo desde la fecha de inicio: se suman los aportes y se restan los gastos pagados con este bolsillo.</p>
+          </div>
+          <div>
+            <label for="pocket-balance" class="block text-label-sm font-medium text-neutral-700 mb-1">Saldo inicial (COP)</label>
+            <input id="pocket-balance" v-model.number="openingBalanceInput" type="number" step="1" :class="inputClass">
+          </div>
+          <div>
+            <label for="pocket-start" class="block text-label-sm font-medium text-neutral-700 mb-1">Fecha de inicio</label>
+            <input id="pocket-start" v-model="pocketForm.trackingStartDate" type="date" :max="cardToday()" :class="inputClass">
+          </div>
+          <div>
+            <label for="pocket-bank" class="block text-label-sm font-medium text-neutral-700 mb-1">Banco (opcional)</label>
+            <input id="pocket-bank" v-model="pocketForm.bank" type="text" placeholder="Nu, Nequi…" :class="inputClass">
+          </div>
+          <p v-if="pocketValidation && (pocketForm.openingBalance !== null || pocketForm.trackingStartDate)" class="text-body-sm text-neutral-500">{{ pocketValidation }}</p>
+          <p v-if="pocketMessage" class="text-body-sm" :class="pocketMessage.error ? 'text-red-700' : 'text-emerald-700'">{{ pocketMessage.text }}</p>
+          <button
+            type="button"
+            :disabled="!canSavePocket"
+            class="px-3.5 py-1.5 rounded-lg bg-neutral-900 text-white text-body-sm font-medium enabled:hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed"
+            @click="savePocket"
+          >
+            {{ pocketSaving ? 'Guardando…' : 'Guardar bolsillo' }}
+          </button>
+        </section>
 
         <p v-if="validationMessage" class="text-body-sm text-neutral-500">{{ validationMessage }}</p>
         <p v-if="saveError" class="text-body-sm text-red-700">{{ saveError }}</p>

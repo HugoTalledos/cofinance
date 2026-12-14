@@ -8,6 +8,7 @@ import CapturePermissionCard from './modules/CapturePermissionCard.vue'
 import { useAuth } from '~/composables/useLogin'
 import { useCategories } from '~/composables/useCategories'
 import { useCreditCards } from '~/composables/useCreditCards'
+import { usePockets } from '~/composables/usePockets'
 import { useToast } from '~/components/Toast/useToast'
 import { activeCategories } from '@cofinance/core'
 import type { PendingTransaction, TransactionInput } from '@cofinance/core'
@@ -16,6 +17,10 @@ const { user } = useAuth()
 const { showToast } = useToast()
 const { sortedCategories, fetchCategories } = useCategories()
 const { creditCards, fetchCreditCards } = useCreditCards()
+const { pockets, balances, fetchPockets } = usePockets()
+const pocketOptions = computed(() =>
+  pockets.value.map(p => ({ id: p.id, name: p.name, balance: balances.value[p.id] ?? null }))
+)
 const { pending, available, permissionGranted, error, checkPermission, enable, fetchPending, confirm, discard } =
   usePendingTransactions()
 
@@ -24,7 +29,7 @@ const formRef = ref<InstanceType<typeof CreateMovementForm> | null>(null)
 const saving = ref(false)
 
 onMounted(async () => {
-  await Promise.all([fetchPending(), fetchCategories(), fetchCreditCards(), checkPermission()])
+  await Promise.all([fetchPending(), fetchCategories(), fetchCreditCards(), fetchPockets(), checkPermission()])
 })
 
 const initialValue = computed<MovementFormValue | undefined>(() => {
@@ -143,6 +148,7 @@ async function discardPending(p: PendingTransaction) {
           :key="editing.id"
           :categories="activeCategories(sortedCategories)"
           :credit-cards="creditCards"
+        :pockets="pocketOptions"
           :initial-value="initialValue"
           lock-type
         />

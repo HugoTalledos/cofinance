@@ -25,3 +25,4 @@ logs
 
 # Firestore emulator data
 .emulator-data
+.superpowers/

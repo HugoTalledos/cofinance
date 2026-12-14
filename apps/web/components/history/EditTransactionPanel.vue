@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  selectablePockets,
   activeCategories,
   buildTransactionEdit,
   isCategoryActive,
@@ -31,7 +32,8 @@ const emptyForm = (): TransactionEditForm => ({
   amount: null,
   categoryId: '',
   paymentMethod: null,
-  creditCardId: null
+  creditCardId: null,
+  sourcePocketId: null
 })
 
 const form = ref<TransactionEditForm>(emptyForm())
@@ -52,7 +54,7 @@ watch(
 const isIncome = computed(() => props.transaction?.type === 'income')
 
 const validationMessage = computed(() =>
-  props.transaction ? validateEditForm(props.transaction, form.value, props.creditCards) : null
+  props.transaction ? validateEditForm(props.transaction, form.value, props.creditCards, props.categories) : null
 )
 
 const edit = computed(() =>
@@ -69,6 +71,16 @@ const categoryOptions = computed(() => {
   return options
 })
 
+// Bolsillos elegibles; si el actual ya no lo es (archivado o sin configurar), se conserva como opción
+const pocketOptions = computed(() => {
+  const options = selectablePockets(props.categories).map(c => ({ id: c.id, label: c.name }))
+  const currentId = props.transaction?.sourcePocketId
+  if (currentId && !options.some(o => o.id === currentId)) {
+    options.push({ id: currentId, label: props.transaction?.sourcePocketName ?? currentId })
+  }
+  return options
+})
+
 const canSave = computed(() =>
   !saving.value && !validationMessage.value && edit.value !== null && hasEditChanges(edit.value)
 )
@@ -76,6 +88,7 @@ const canSave = computed(() =>
 const selectMethod = (method: PaymentMethod) => {
   form.value.paymentMethod = method
   if (method !== 'credit_card') form.value.creditCardId = null
+  if (method !== 'debit_card') form.value.sourcePocketId = null
 }
 
 const close = () => {
@@ -183,6 +196,14 @@ const inputClass =
             <select id="edit-card" v-model="form.creditCardId" :class="[inputClass, 'cursor-pointer']">
               <option :value="null" disabled>Elige una tarjeta</option>
               <option v-for="card in creditCards" :key="card.id" :value="card.id">{{ card.bank }}</option>
+            </select>
+          </div>
+
+          <div v-if="form.paymentMethod === 'debit_card'">
+            <label for="edit-pocket" class="block text-label-sm font-medium text-neutral-700 mb-1">Sale de</label>
+            <select id="edit-pocket" v-model="form.sourcePocketId" :class="[inputClass, 'cursor-pointer']">
+              <option :value="null">Disponible</option>
+              <option v-for="pocket in pocketOptions" :key="pocket.id" :value="pocket.id">{{ pocket.label }}</option>
             </select>
           </div>
         </template>

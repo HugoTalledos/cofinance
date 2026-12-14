@@ -2,7 +2,7 @@
 import type { Category } from '@cofinance/core'
 
 const { user } = useAuth()
-const { loading, error, categories, active, create, update, archive } = useCategoriesAdmin()
+const { loading, error, categories, active, create, update, archive, savePocketSettings } = useCategoriesAdmin()
 
 const panelMode = ref<'create' | 'edit' | null>(null)
 const editing = ref<Category | null>(null)
@@ -72,6 +72,7 @@ const closePanel = () => {
       :categories="categories"
       :create="create"
       :update="update"
+      :save-pocket="savePocketSettings"
       @close="closePanel"
       @saved="closePanel"
     />

@@ -8,6 +8,9 @@ import {
   validateCategoryCreate,
   validateCategoryEdit,
   type CategoryCreateForm,
+  toPocketSettingsForm,
+  validatePocketSettings,
+  buildPocketSettingsUpdate,
 } from './category-form'
 
 const cat = (o: Partial<Category> & { id: string; name: string }): Category => ({
@@ -89,5 +92,29 @@ describe('edición', () => {
   })
   it('buildCategoryUpdate recorta y detecta cambio de icono', () => {
     expect(buildCategoryUpdate(food, { icon: ' 🍕 ', budget: 1000 })).toEqual({ icon: '🍕' })
+  })
+})
+
+describe('configuración de bolsillo', () => {
+  const saving: Category = { id: 's', userId: 'u', name: 'Ahorro', budget: 0, createdAt: 0, isSaving: true }
+  const TODAY = '2026-11-02'
+  it('toPocketSettingsForm parte vacío y luego refleja lo guardado', () => {
+    expect(toPocketSettingsForm(saving)).toEqual({ openingBalance: null, trackingStartDate: '', bank: '' })
+    expect(toPocketSettingsForm({ ...saving, openingBalance: 5, trackingStartDate: '2026-10-01', bank: 'Nu' }))
+      .toEqual({ openingBalance: 5, trackingStartDate: '2026-10-01', bank: 'Nu' })
+  })
+  it('valida saldo entero y fecha hasta hoy', () => {
+    const ok = { openingBalance: -100, trackingStartDate: '2026-10-01', bank: '' }
+    expect(validatePocketSettings(ok, TODAY)).toBeNull()
+    expect(validatePocketSettings({ ...ok, openingBalance: null }, TODAY)).toBe('Ingresa un saldo entero válido en COP')
+    expect(validatePocketSettings({ ...ok, openingBalance: 1.5 }, TODAY)).toBe('Ingresa un saldo entero válido en COP')
+    expect(validatePocketSettings({ ...ok, trackingStartDate: '2026-11-03' }, TODAY)).toBe('Ingresa una fecha de inicio válida hasta hoy')
+  })
+  it('solo envía lo que cambió y omite banco vacío', () => {
+    expect(buildPocketSettingsUpdate(saving, { openingBalance: 1000, trackingStartDate: '2026-10-01', bank: '  ' }))
+      .toEqual({ openingBalance: 1000, trackingStartDate: '2026-10-01' })
+    const set = { ...saving, openingBalance: 1000, trackingStartDate: '2026-10-01', bank: 'Nu' }
+    expect(buildPocketSettingsUpdate(set, { openingBalance: 1000, trackingStartDate: '2026-10-01', bank: ' Nequi ' }))
+      .toEqual({ bank: 'Nequi' })
   })
 })

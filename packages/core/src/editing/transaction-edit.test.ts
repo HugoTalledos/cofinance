@@ -62,7 +62,7 @@ describe('buildTransactionEdit', () => {
     const t = tx({ type: 'income', categoryId: '', categoryName: '' })
     const edit = buildTransactionEdit(
       t,
-      { description: 'Sueldo', amount: 300, categoryId: 'fun', paymentMethod: 'debit_card', creditCardId: null },
+      { description: 'Sueldo', amount: 300, categoryId: 'fun', paymentMethod: 'debit_card', creditCardId: null, sourcePocketId: null },
       cats,
       cards
     )
@@ -85,5 +85,38 @@ describe('validateEditForm', () => {
     expect(validateEditForm(t, creditForm, [])).toBeNull()
     const inc = tx({ type: 'income', categoryId: '' })
     expect(validateEditForm(inc, { ...toEditForm(inc), categoryId: '' }, cards)).toBeNull()
+  })
+})
+
+describe('bolsillo de origen', () => {
+  const pocketCats = [...cats, { ...cat('savings', 'Ahorro'), isSaving: true }, { ...cat('trip', 'Viaje'), isSaving: true }]
+  const debit = (o: Partial<Transaction> = {}) => tx({ paymentMethod: 'debit_card', ...o })
+  const fromPocket = () => debit({ sourcePocketId: 'savings', sourcePocketName: 'Ahorro' })
+
+  it('toEditForm lleva el bolsillo o null', () => {
+    expect(toEditForm(fromPocket()).sourcePocketId).toBe('savings')
+    expect(toEditForm(debit()).sourcePocketId).toBeNull()
+  })
+  it('elegir otro bolsillo escribe id y nombre', () => {
+    const t = fromPocket()
+    const edit = buildTransactionEdit(t, { ...toEditForm(t), sourcePocketId: 'trip' }, pocketCats, cards)
+    expect(edit.changes).toEqual({ sourcePocketId: 'trip', sourcePocketName: 'Viaje' })
+  })
+  it('volver a Disponible borra los dos campos', () => {
+    const t = fromPocket()
+    const edit = buildTransactionEdit(t, { ...toEditForm(t), sourcePocketId: null }, pocketCats, cards)
+    expect(edit.removeFields).toEqual(expect.arrayContaining(['sourcePocketId', 'sourcePocketName']))
+  })
+  it('pasar a crédito borra los dos campos', () => {
+    const t = fromPocket()
+    const edit = buildTransactionEdit(t, { ...toEditForm(t), paymentMethod: 'credit_card', creditCardId: 'nu' }, pocketCats, cards)
+    expect(edit.removeFields).toEqual(expect.arrayContaining(['sourcePocketId', 'sourcePocketName']))
+    expect(edit.changes.sourcePocketId).toBeUndefined()
+  })
+  it('rechaza un gasto desde bolsillo a una categoría de ahorro', () => {
+    const t = fromPocket()
+    expect(validateEditForm(t, { ...toEditForm(t), categoryId: 'trip' }, cards, pocketCats))
+      .toBe('Un gasto desde un bolsillo no puede ir a una categoría de ahorro')
+    expect(validateEditForm(t, toEditForm(t), cards, pocketCats)).toBeNull()
   })
 })

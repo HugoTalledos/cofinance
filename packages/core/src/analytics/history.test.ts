@@ -67,3 +67,10 @@ describe('categorías de ahorro en el histórico', () => {
     expect(names(filterHistory(all, { ...base, categoryId: 'savings' }, categories))).toEqual(['Ahorro'])
   })
 })
+
+describe('filtro por bolsillo', () => {
+  it('lista solo los egresos con ese bolsillo de origen', () => {
+    const list = [...all, tx({ description: 'Taller', categoryId: 'car', paymentMethod: 'debit_card', sourcePocketId: 'savings', amount: 80 })]
+    expect(names(filterHistory(list, { ...base, payment: { kind: 'pocket', pocketId: 'savings' } }))).toEqual(['Taller'])
+  })
+})

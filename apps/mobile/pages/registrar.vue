@@ -4,6 +4,7 @@ import CreateMovementForm from './modules/CreateMovementForm.vue'
 import { useAuth } from '~/composables/useLogin'
 import { useCategories } from '~/composables/useCategories'
 import { useCreditCards } from '~/composables/useCreditCards'
+import { usePockets } from '~/composables/usePockets'
 import { useToast } from '~/components/Toast/useToast'
 import { registerMobileCardPayment } from '~/utils/registerCardPayment'
 import { activeCategories } from '@cofinance/core'
@@ -12,6 +13,10 @@ const { user } = useAuth()
 const { showToast } = useToast()
 const { sortedCategories, fetchCategories } = useCategories()
 const { creditCards, fetchCreditCards } = useCreditCards()
+const { pockets, balances, fetchPockets } = usePockets()
+const pocketOptions = computed(() =>
+  pockets.value.map(p => ({ id: p.id, name: p.name, balance: balances.value[p.id] ?? null }))
+)
 const { error: transactionError, addTransaction } = useTransactions()
 const { refreshSummary } = useSummary()
 
@@ -19,7 +24,7 @@ const movementFormRef = ref<InstanceType<typeof CreateMovementForm> | null>(null
 const saving = ref(false)
 
 onMounted(async () => {
-  await Promise.all([fetchCategories(), fetchCreditCards()])
+  await Promise.all([fetchCategories(), fetchCreditCards(), fetchPockets()])
 })
 
 async function createMovement() {
@@ -46,6 +51,7 @@ async function createMovement() {
   saving.value = false
   if (success) {
     showToast('Registro agregado')
+    fetchPockets()
     setTimeout(async () => await refreshSummary(), 500)
     navigateTo('/')
     return
@@ -83,6 +89,7 @@ async function createMovement() {
         :categories="activeCategories(sortedCategories)"
         :inert="saving"
         :credit-cards="creditCards"
+        :pockets="pocketOptions"
       />
     </div>
 
