@@ -4,6 +4,7 @@ import {
   buildCategoryComparison,
   buildSpendingRanking,
   computePeriodTotals,
+  computeSummaryBar,
   getSpendingTransactions,
   isPaidInPeriod,
   percentChange,
@@ -50,7 +51,7 @@ describe('computePeriodTotals', () => {
   it('separa ingresos, gastado y apartado', () => {
     expect(
       computePeriodTotals([inc(500), exp('food', 100), exp('savings', 50), expNoType('rent', 20)], cats)
-    ).toEqual({ income: 500, spent: 120, saved: 50, remaining: 330, spentByCategory: { food: 100, savings: 50, rent: 20 } })
+    ).toEqual({ income: 500, spent: 120, saved: 50, fromPockets: 0, remaining: 330, spentByCategory: { food: 100, savings: 50, rent: 20 } })
   })
   it('cuenta como gastado un egreso sin categoryId pero no lo agrupa', () => {
     const r = computePeriodTotals([exp('', 30)], cats)
@@ -131,4 +132,42 @@ describe('isPaidInPeriod', () => {
   it('pagado antes del corte cae en el periodo anterior', () =>
     expect(isPaidInPeriod({ lastPaidAt: new Date(2026, 9, 20).getTime() } as RecurringExpense, '2026-10')).toBe(false))
   it('sin lastPaidAt', () => expect(isPaidInPeriod({} as RecurringExpense, '2026-10')).toBe(false))
+})
+
+describe('gastos desde bolsillos', () => {
+  const withPockets = [...cats, cat({ id: 'old', name: 'Viejo', isSaving: true, archivedAt: 1 })]
+  it('cuentan como gastado pero no bajan el restante', () => {
+    const t = computePeriodTotals([
+      inc(6_000_000),
+      tx({ amount: 2_100_000 }),
+      tx({ amount: 800_000, paymentMethod: 'debit_card', sourcePocketId: 'savings' }),
+      tx({ amount: 1_000_000, categoryId: 'savings' }),
+    ], withPockets)
+    expect(t).toMatchObject({ spent: 2_900_000, saved: 1_000_000, fromPockets: 800_000, remaining: 2_900_000 })
+  })
+  it('un egreso a categoría de ahorro con origen no es gasto desde bolsillo', () => {
+    const t = computePeriodTotals([tx({ amount: 100, categoryId: 'savings', sourcePocketId: 'old' })], withPockets)
+    expect(t).toMatchObject({ fromPockets: 0, saved: 100, remaining: -100 })
+  })
+  it('un bolsillo archivado sigue contando', () => {
+    const t = computePeriodTotals([tx({ amount: 50, sourcePocketId: 'old' })], withPockets)
+    expect(t.fromPockets).toBe(50)
+  })
+})
+
+describe('computeSummaryBar', () => {
+  it('reparte los ingresos en orden', () => {
+    const bar = computeSummaryBar({ income: 6e6, spentFromAvailable: 2.1e6, saved: 1e6, pending: 7e5 })
+    expect(bar.map(s => s.key)).toEqual(['spent', 'saved', 'pending', 'free'])
+    expect(bar.map(s => s.value)).toEqual([2.1e6, 1e6, 7e5, 2.2e6])
+  })
+  it('sin ingresos no hay barra', () => {
+    expect(computeSummaryBar({ income: 0, spentFromAvailable: 10, saved: 0, pending: 0 })).toEqual([])
+  })
+  it('recorta si los egresos superan los ingresos', () => {
+    const bar = computeSummaryBar({ income: 100, spentFromAvailable: 80, saved: 50, pending: 30 })
+    expect(bar.reduce((a, s) => a + s.value, 0)).toBe(100)
+    expect(bar.find(s => s.key === 'free')?.value ?? 0).toBe(0)
+    expect(bar.find(s => s.key === 'saved')?.value).toBe(20)
+  })
 })

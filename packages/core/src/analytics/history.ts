@@ -5,6 +5,7 @@ export type PaymentFilter =
   | { kind: 'all' }
   | { kind: 'debit' }
   | { kind: 'card'; creditCardId: string }
+  | { kind: 'pocket'; pocketId: string }
 
 export interface HistoryFilters {
   search: string
@@ -35,6 +36,7 @@ export const filterHistory = (transactions: Transaction[], filters: HistoryFilte
     if (search && !tx.description.toLowerCase().includes(search)) return false
     if (filters.categoryId !== null && !(expense && tx.categoryId === filters.categoryId)) return false
     if (filters.payment.kind === 'debit' && !(expense && tx.paymentMethod === 'debit_card')) return false
+    if (filters.payment.kind === 'pocket' && !(expense && tx.sourcePocketId === filters.payment.pocketId)) return false
     if (filters.payment.kind === 'card' && !((expense || tx.type === 'card_payment') && tx.creditCardId === filters.payment.creditCardId)) {
       return false
     }
