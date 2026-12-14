@@ -37,7 +37,7 @@ export const defaultToolDeps: ToolDeps = {
   loadCardStatuses: loaders.loadCardStatuses
 }
 
-const periodKey = z.string().regex(/^\d{4}-\d{2}$/, 'Formato YYYY-MM')
+const periodKey = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Formato YYYY-MM')
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD')
 const readOnly = { readOnlyHint: true } as const
 
@@ -133,6 +133,9 @@ export function registerTools(server: McpServer, deps: ToolDeps): void {
     },
     annotations: readOnly
   }, args => run('los movimientos', async () => {
+    if (args.dateFrom && args.dateTo && args.dateFrom > args.dateTo) {
+      throw new Error('dateFrom no puede ser posterior a dateTo')
+    }
     const loadTxs = (): Promise<Transaction[]> => {
       if (args.periodKey) return deps.loadPeriodTransactions(args.periodKey)
       const current = deps.periodInfo(deps.currentPeriodKey())

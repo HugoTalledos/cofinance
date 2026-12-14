@@ -78,5 +78,6 @@ export const buildRecurringList = (recurring: RecurringExpense[], periodKey: str
     variable: e.fixedAmount == null,
     paymentMethod: e.paymentMethod ?? null,
     creditCardBank: e.creditCardBank ?? null,
+    lastPaidAmount: e.lastPaidAmount ?? null,
     paidThisPeriod: isPaidInPeriod(e, periodKey)
   }))

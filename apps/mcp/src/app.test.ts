@@ -113,7 +113,7 @@ describe('createApp con OAuth', () => {
   }
 
   /** Registra un cliente, inicia /authorize (página de consentimiento) y devuelve state y cookie. */
-  async function startAuthorization(app: ReturnType<typeof createApp>) {
+  async function startAuthorization(app: ReturnType<typeof createApp>, extra: Record<string, string> = {}) {
     const reg = await request(app).post('/register')
       .send({ redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'] })
       .expect(201)
@@ -124,7 +124,8 @@ describe('createApp con OAuth', () => {
       response_type: 'code',
       code_challenge: CHALLENGE,
       code_challenge_method: 'S256',
-      state: 'estado-cliente'
+      state: 'estado-cliente',
+      ...extra
     }).expect(200)
     expect(auth.headers.location).toBeUndefined()
     const href = /href="([^"]+)"/.exec(auth.text)![1].replaceAll('&amp;', '&')
@@ -233,6 +234,23 @@ describe('createApp con OAuth', () => {
     const { state, cookie } = await startAuthorization(app)
     const res = await request(app).get('/oauth/google/callback').set('Cookie', cookie).query({ state, code: 'g-code' }).expect(502)
     expect(res.headers.location).toBeUndefined()
+  })
+
+  it('un token emitido para otro recurso se rechaza en /mcp; con resource=/mcp pasa', async () => {
+    const initialize = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '0' } } }
+    for (const [resource, status] of [['http://localhost/otro', 401], ['http://localhost/mcp', 200]] as const) {
+      const { app } = setup({ email: 'hugo@gmail.com', email_verified: true })
+      const { clientId, state, cookie } = await startAuthorization(app, { resource })
+      const cb = await request(app).get('/oauth/google/callback').set('Cookie', cookie).query({ state, code: 'g-code' }).expect(302)
+      const code = new URL(cb.headers.location).searchParams.get('code')!
+      const tok = await request(app).post('/token').type('form')
+        .send({ grant_type: 'authorization_code', client_id: clientId, code, code_verifier: VERIFIER, redirect_uri: REDIRECT, resource })
+        .expect(200)
+      await request(app).post('/mcp')
+        .set('Authorization', `Bearer ${tok.body.access_token}`)
+        .set('Accept', 'application/json, text/event-stream')
+        .send(initialize).expect(status)
+    }
   })
 
   it('flujo completo: callback, /token con PKCE y POST /mcp con el access token', async () => {

@@ -67,12 +67,12 @@ describe('buildRecurringList', () => {
   const key = getBillingPeriodRange(new Date(paidAt)).periodKey
   const base = { userId: 'u1', categoryId: 'c1', categoryName: 'Servicios', createdAt: 0 }
   const rec: RecurringExpense[] = [
-    { ...base, id: 'r1', name: 'Luz', fixedAmount: null, lastPaidAt: paidAt },
+    { ...base, id: 'r1', name: 'Luz', fixedAmount: null, lastPaidAt: paidAt, lastPaidAmount: 84000 },
     { ...base, id: 'r2', name: 'Agua', fixedAmount: 5000, paymentMethod: 'credit_card', creditCardBank: 'B' }
   ]
   it('refleja isPaidInPeriod y variable', () => {
     const l = buildRecurringList(rec, key)
-    expect(l[0]).toMatchObject({ id: 'r1', variable: true, amount: null, paidThisPeriod: true, paymentMethod: null })
-    expect(l[1]).toMatchObject({ amount: 5000, variable: false, paidThisPeriod: false, paymentMethod: 'credit_card', creditCardBank: 'B' })
+    expect(l[0]).toMatchObject({ id: 'r1', variable: true, amount: null, lastPaidAmount: 84000, paidThisPeriod: true, paymentMethod: null })
+    expect(l[1]).toMatchObject({ amount: 5000, variable: false, lastPaidAmount: null, paidThisPeriod: false, paymentMethod: 'credit_card', creditCardBank: 'B' })
   })
 })

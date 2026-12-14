@@ -83,7 +83,7 @@ export class CofinanceOAuthProvider implements OAuthServerProvider {
       codeChallenge: params.codeChallenge,
       clientState: params.state,
       scopes: params.scopes ?? [],
-      resource: params.resource?.href,
+      resource: params.resource?.href ?? new URL('/mcp', this.config.publicBaseUrl).href,
       nonceHash: this.key('nonce', nonce),
       expiresAt: Date.now() + PENDING_TTL
     }

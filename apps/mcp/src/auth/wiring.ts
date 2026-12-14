@@ -61,5 +61,5 @@ export function createAuthWiring(config: Config, store: OAuthStore, google: Goog
     res.redirect(302, target.href)
   })
 
-  return { router, bearer: requireBearerAuth({ verifier: provider, resourceMetadataUrl }) }
+  return { router, bearer: requireBearerAuth({ verifier: provider, resourceMetadataUrl, expectedResource: resourceServerUrl }) }
 }

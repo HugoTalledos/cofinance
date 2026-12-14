@@ -114,6 +114,22 @@ describe('registerTools', () => {
     expect(deps.loadPeriodTransactions).not.toHaveBeenCalled()
   })
 
+  it('list_transactions rechaza dateFrom posterior a dateTo', async () => {
+    const deps = fakeDeps()
+    const res = await call(deps, 'list_transactions', { dateFrom: '2026-11-20', dateTo: '2026-11-01' })
+    expect(res.isError).toBe(true)
+    expect((res.content as Array<{ text: string }>)[0].text).toContain('dateFrom no puede ser posterior a dateTo')
+    expect(deps.loadTransactionsRange).not.toHaveBeenCalled()
+  })
+
+  it('periodKey rechaza meses fuera de 01-12', async () => {
+    for (const periodKey of ['2026-00', '2026-13']) {
+      const res = await call(fakeDeps(), 'get_period_summary', { periodKey })
+      expect(res.isError).toBe(true)
+      expect((res.content as Array<{ text: string }>)[0].text).toMatch(/validation/i)
+    }
+  })
+
   it('list_transactions con periodKey lee ese periodo', async () => {
     const deps = fakeDeps()
     await call(deps, 'list_transactions', { periodKey: '2026-09', type: 'expense' })
