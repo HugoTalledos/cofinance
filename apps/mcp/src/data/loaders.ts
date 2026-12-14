@@ -26,6 +26,10 @@ export const loadPeriodTransactions = async (key: string): Promise<Transaction[]
   return unwrap(await getTransactions({ dateFrom: range.startDate, dateTo: range.endDate }))
 }
 
+/** Movimientos entre dos fechas (YYYY-MM-DD, inclusivas). */
+export const loadTransactionsRange = async (dateFrom: string, dateTo: string): Promise<Transaction[]> =>
+  unwrap(await getTransactions({ dateFrom, dateTo }))
+
 export const loadCategories = async (): Promise<Category[]> => unwrap(await getCategories())
 
 export const loadRecurring = async (): Promise<RecurringExpense[]> => unwrap(await getRecurringExpenses())
