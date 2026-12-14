@@ -28,6 +28,7 @@ public class DailyReminderReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        PaymentNotificationListener.ensureBound(context);
         SharedPreferences prefs = context.getSharedPreferences(CaptureQueue.PREFS, Context.MODE_PRIVATE);
         int count = CaptureQueue.size(context) + prefs.getInt("pendingCount", 0);
         if (count <= 0) return;

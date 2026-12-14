@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import com.cofinance.app.capture.PaymentCapturePlugin;
+import com.cofinance.app.capture.PaymentNotificationListener;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -13,6 +14,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PaymentCapturePlugin.class);
         super.onCreate(savedInstanceState);
         storeLaunchTarget(getIntent());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        PaymentNotificationListener.ensureBound(this);
     }
 
     @Override

@@ -1,11 +1,15 @@
 package com.cofinance.app.capture;
 
 import android.app.Notification;
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
+
+import androidx.core.app.NotificationManagerCompat;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -30,6 +34,44 @@ public class PaymentNotificationListener extends NotificationListenerService {
             "com.google.android.apps.messaging", "com.samsung.android.messaging"));
     private static final Pattern AMOUNT = Pattern.compile("\\$\\s?\\d");
     private static final long DUPLICATE_WINDOW_MS = 120_000L;
+
+    /** true mientras el sistema tiene enlazado este listener en el proceso actual. */
+    private static volatile boolean connected = false;
+
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        connected = true;
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        connected = false;
+        try {
+            requestRebind(new ComponentName(this, PaymentNotificationListener.class));
+        } catch (RuntimeException ignored) {
+            // Permiso revocado: no hay nada que re-enlazar
+        }
+    }
+
+    /**
+     * Si el permiso está concedido pero el listener no está enlazado, fuerza al sistema
+     * a re-enlazarlo. HyperOS puede bloquear el arranque del proceso cuando el sistema
+     * intenta enlazarlo; el sistema no reintenta y el listener queda habilitado pero sordo.
+     * requestRebind() no sirve aquí (solo revierte un requestUnbind()): lo que provoca el
+     * re-enlace es un cambio de estado del componente (PACKAGE_CHANGED).
+     */
+    public static void ensureBound(Context ctx) {
+        if (connected) return;
+        if (!NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.getPackageName())) return;
+        ComponentName cn = new ComponentName(ctx, PaymentNotificationListener.class);
+        PackageManager pm = ctx.getPackageManager();
+        pm.setComponentEnabledSetting(cn,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        pm.setComponentEnabledSetting(cn,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+    }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
