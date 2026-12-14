@@ -1,7 +1,10 @@
 {
   "name": "cofinance",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w apps/mobile",
     "generate": "npm run generate -w apps/mobile",
@@ -9,6 +12,9 @@
     "generate:web": "npm run generate -w apps/web",
     "android:build": "npm run android:build -w apps/mobile",
     "emulators": "node scripts/emulators.mjs",
-    "emulators:seed": "node scripts/seed-emulator.mjs"
+    "emulators:seed": "node scripts/seed-emulator.mjs",
+    "dev:mcp": "npm run dev -w apps/mcp",
+    "build:mcp": "npm run build -w apps/mcp",
+    "test:mcp": "npm run test -w apps/mcp"
   }
 }
