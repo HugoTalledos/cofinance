@@ -52,6 +52,28 @@ Fields indexed:
 
 **Uso**: Mostrar las transacciones más recientes.
 
+#### 5. Saldos de bolsillos: aportes
+```
+Collection: transactions
+Fields indexed:
+- categoryId (Ascending)
+- date (Descending)
+```
+
+**Uso**: `getTransactionsWhereIn('categoryId', ids, dateFrom)` en `getPocketBalances`.
+
+#### 6. Saldos de bolsillos: gastos pagados desde un bolsillo
+```
+Collection: transactions
+Fields indexed:
+- sourcePocketId (Ascending)
+- date (Descending)
+```
+
+**Uso**: `getTransactionsWhereIn('sourcePocketId', ids, dateFrom)` en `getPocketBalances`.
+
+Mientras falte alguno de los dos, `getPocketBalances` usa la consulta amplia (todos los movimientos desde la fecha de inicio) y deja en consola el error de Firestore con el enlace para crear el índice.
+
 ## Colección: `categories`
 
 ### Índice Simple

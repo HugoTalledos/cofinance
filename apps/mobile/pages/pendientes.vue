@@ -51,6 +51,7 @@ async function finish(p: PendingTransaction, input: TransactionInput) {
   const ok = await confirm(p, input)
   saving.value = false
   if (ok) {
+    fetchPockets({ force: true })
     showToast('Pago confirmado')
     return true
   }
