@@ -9,7 +9,7 @@ npm workspaces:
 ```
 apps/mobile/     # Nuxt + Capacitor app (web + Android)
 apps/web/        # Nuxt dashboard web de solo lectura (sin Capacitor); `npm run dev:web` / `generate:web`
-apps/mcp/      # Read-only MCP server (Express, ESM) deployed to Cloud Run; see apps/mcp/README.md
+apps/mcp/        # Read-only MCP server (Express, ESM) deployed to Cloud Run; see apps/mcp/README.md
 packages/core/   # @cofinance/core: types, helpers and Firestore services (no Vue/Nuxt deps)
 ```
 
@@ -31,7 +31,7 @@ npm run test:mcp       # apps/mcp tests (vitest)
 
 Other mobile scripts: `npm run <script> -w apps/mobile` (`build`, `preview`).
 
-There are no test commands configured in this project.
+Tests (vitest): `npm test -w packages/core`, `npm test -w apps/web`, `npm run test:mcp`. The mobile app has no test suite.
 
 TypeScript type checking runs as part of Nuxt (configured in `apps/mobile/nuxt.config.ts` with `typeCheck: true`). To check types standalone:
 ```bash
@@ -58,8 +58,9 @@ pages/*.vue  →  composables/*.ts  →  @cofinance/core (packages/core/src/serv
 - **`packages/core/src/services/`** — Direct Firestore operations, imported as `@cofinance/core`. Each service returns `{ data, error }`. Never call Firestore directly from components or composables — always go through a service.
 - **`packages/core/src/types/`** — TypeScript interfaces and helper functions. `types/helpers.ts` has date/budget/billing-period utilities. Everything (types + services) is re-exported from `packages/core/src/index.ts`; import with `from '@cofinance/core'`.
 - **`stores/`** — Pinia stores for global state.
-- **`apps/mcp`** — Read-only MCP connector for Claude, deployed to Cloud Run; reads Firestore through `@cofinance/core` as the `mcp-reader` identity (OAuth + email allowlist).
 - **`plugins/firebase.client.ts`** — Calls `configureFirebase()` from `@cofinance/core` with the runtime config. Core never reads Nuxt config itself; any service call before this plugin runs throws `Firebase no configurado`.
+
+`apps/mcp` (outside `apps/mobile/`) is a read-only MCP connector for Claude, deployed to Cloud Run; reads Firestore through `@cofinance/core` as the `mcp-reader` identity (OAuth + email allowlist).
 
 ### Key data models
 

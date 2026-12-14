@@ -39,8 +39,10 @@ Comandos útiles desde la raíz: `npm run test:mcp`, `npm run build:mcp`, `npm r
 `build.mjs` (esbuild) genera `dist/main.js` en ESM, empaqueta `@cofinance/core` y deja el resto de dependencias externas. La imagen se construye desde la raíz del monorepo y corre como el usuario `node` (no root):
 
 ```bash
-docker build -f apps/mcp/Dockerfile -t cofinance-mcp .
+docker build -f apps/mcp/Dockerfile -t cofinance-mcp .   # prueba local (arquitectura del host)
 ```
+
+Para Cloud Run la imagen debe ser `linux/amd64`. En un Mac con Apple Silicon un `docker build` normal genera `linux/arm64`, que Cloud Run no puede ejecutar; usa `buildx` con la plataforma explícita (ver el despliegue).
 
 `.dockerignore` deja fuera los `.env` (se conserva `.env.example`).
 
@@ -50,10 +52,32 @@ docker build -f apps/mcp/Dockerfile -t cofinance-mcp .
 
 1. **Cliente OAuth web de Google** (APIs y servicios, Credenciales) con la URI de redirección autorizada `${PUBLIC_BASE_URL}/oauth/google/callback`.
 2. **Secretos** en Secret Manager: `GOOGLE_CLIENT_SECRET` y `MCP_TOKEN_SECRET` (mínimo 32 caracteres aleatorios).
-3. **Cuenta de servicio de Cloud Run**:
-   - Rol **Service Account Token Creator** sobre sí misma (para `createCustomToken`).
-   - Rol **Cloud Datastore User** (para las colecciones `mcp_oauth_*`).
-   - Rol **Secret Manager Secret Accessor** sobre los dos secretos.
+3. **APIs y cuenta de servicio dedicada** (no uses la cuenta por defecto de Compute). Ejecuta con tu proyecto real:
+
+```bash
+PROJECT_ID=...   # tu proyecto
+SA=cofinance-mcp@$PROJECT_ID.iam.gserviceaccount.com
+
+gcloud services enable iamcredentials.googleapis.com run.googleapis.com artifactregistry.googleapis.com --project=$PROJECT_ID
+gcloud iam service-accounts create cofinance-mcp --project=$PROJECT_ID
+
+# Token Creator sobre sí misma (para createCustomToken)
+gcloud iam service-accounts add-iam-policy-binding $SA \
+  --member=serviceAccount:$SA --role=roles/iam.serviceAccountTokenCreator --project=$PROJECT_ID
+
+# Firestore (colecciones mcp_oauth_*)
+gcloud projects add-iam-policy-binding $PROJECT_ID \
+  --member=serviceAccount:$SA --role=roles/datastore.user
+
+# Acceso a los secretos de Secret Manager
+for s in GOOGLE_CLIENT_SECRET MCP_TOKEN_SECRET; do
+  gcloud secrets add-iam-policy-binding $s \
+    --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor --project=$PROJECT_ID
+done
+```
+
+   > **Advertencia sobre la API key de Firebase.** El servidor llama a `signInWithCustomToken` desde Node, que no envía cabecera `Referer`. Si `FIREBASE_API_KEY` está restringida a referrers HTTP o a apps Android, el servidor falla al arrancar. Permite en esa clave la API *Identity Toolkit* y la API *Token Service*, o usa una clave aparte restringida por API (sin restricción de referrer).
+
 4. **TTL de Firestore** en el campo `expireAt` de las colecciones OAuth; sin esto las entradas vencidas nunca se borran. Se incluye también `mcp_oauth_clients` por si más adelante se le agrega `expireAt` (hoy el servidor solo lo escribe en `pending`, `codes` y `tokens`; los clientes registrados no vencen):
 
 ```bash
@@ -62,12 +86,24 @@ for c in mcp_oauth_pending mcp_oauth_codes mcp_oauth_tokens mcp_oauth_clients; d
 done
 ```
 
+### Imagen en Artifact Registry
+
+Desde la raíz del monorepo (REGION, PROJECT_ID y REPO son tuyos):
+
+```bash
+gcloud artifacts repositories create REPO --repository-format=docker --location=REGION
+gcloud auth configure-docker REGION-docker.pkg.dev
+docker buildx build --platform linux/amd64 -f apps/mcp/Dockerfile \
+  -t REGION-docker.pkg.dev/PROJECT_ID/REPO/cofinance-mcp:latest --push .
+```
+
 ### Comando de despliegue
 
 ```bash
 gcloud run deploy cofinance-mcp \
   --image REGION-docker.pkg.dev/PROJECT_ID/REPO/cofinance-mcp:latest \
   --region us-east1 \
+  --service-account cofinance-mcp@PROJECT_ID.iam.gserviceaccount.com \
   --allow-unauthenticated \
   --set-env-vars "TZ=America/Bogota,NODE_ENV=production,PUBLIC_BASE_URL=https://mcp.example.com,ALLOWED_EMAILS=tu@correo.com,GOOGLE_CLIENT_ID=...,FIREBASE_API_KEY=...,FIREBASE_AUTH_DOMAIN=...,FIREBASE_PROJECT_ID=...,FIREBASE_APP_ID=..." \
   --set-secrets "GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest,MCP_TOKEN_SECRET=MCP_TOKEN_SECRET:latest"
@@ -76,7 +112,7 @@ gcloud run deploy cofinance-mcp \
 Notas:
 
 - `--allow-unauthenticated` es necesario porque Claude se conecta desde internet; el acceso lo controla OAuth más `ALLOWED_EMAILS`.
-- Antes, construye y sube la imagen a Artifact Registry (`docker build -f apps/mcp/Dockerfile ...` y `docker push`, o `gcloud builds submit` con un `cloudbuild.yaml` que use `-f apps/mcp/Dockerfile` desde la raíz).
+- Antes, construye y sube la imagen `linux/amd64` a Artifact Registry (sección anterior).
 - `NODE_ENV=production` es obligatorio.
 - Con la autenticación activa (sin `MCP_DEV_NO_AUTH`) el servidor usa `trust proxy` de 1 salto (Cloud Run directo). Si pones un balanceador externo delante, hay que revisarlo en `src/app.ts`.
 - `PUBLIC_BASE_URL` debe coincidir con la URL real del servicio; si Cloud Run te asigna la URL, despliega una vez, ajusta la variable y el redirect de Google, y vuelve a desplegar.
@@ -113,4 +149,4 @@ Al conectar verás la página "Autorizar acceso a Cofinance", que indica qué ap
 
 ## Llenar `creditLimit` de las tarjetas
 
-El cupo de cada tarjeta no se edita en la app. En la consola de Firebase, Firestore, colección `credit_cards`, abre el documento de la tarjeta y agrega el campo `creditLimit` de tipo number con el cupo en pesos enteros (COP), p. ej. `5000000`. Sin este campo la tarjeta aparece como no configurada (saldo `null`). El cupo y la deuda de tarjetas nunca se suman al efectivo disponible ni al neto.
+El cupo de cada tarjeta no se edita en la app. En la consola de Firebase, Firestore, colección `credit_cards`, abre el documento de la tarjeta y agrega el campo `creditLimit` de tipo number con el cupo en pesos enteros (COP), p. ej. `5000000`. Que la tarjeta esté configurada depende de `openingBalance` y `trackingStartDate`, no del cupo: sin `creditLimit` solo quedan en `null` `creditLimit`, `availableCredit` y `utilizationPct`, y la deuda se sigue reportando. Si no hay cupo, omite el campo en lugar de poner `0`. El cupo y la deuda de tarjetas nunca se suman al efectivo disponible ni al neto.
