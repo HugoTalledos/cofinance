@@ -4,10 +4,14 @@ import {
   archiveCategory,
   buildCategoryInput,
   buildCategoryUpdate,
+  buildPocketSettingsUpdate,
+  cardToday,
   createCategory,
   getCategories,
   updateCategory,
+  validatePocketSettings,
   type Category,
+  type PocketSettingsForm,
   type CategoryCreateForm,
   type CategoryEditForm
 } from '@cofinance/core'
@@ -51,6 +55,20 @@ export function useCategoriesAdmin() {
     return null
   }
 
+  const savePocketSettings = async (
+    category: Category,
+    form: PocketSettingsForm
+  ): Promise<{ saved: boolean; error: string | null }> => {
+    const invalid = validatePocketSettings(form, cardToday())
+    if (invalid) return { saved: false, error: invalid }
+    const changes = buildPocketSettingsUpdate(category, form)
+    if (Object.keys(changes).length === 0) return { saved: false, error: null }
+    const result = await updateCategory(category.id, changes)
+    if (result.error) return { saved: false, error: result.error }
+    await reload()
+    return { saved: true, error: null }
+  }
+
   const archive = async (id: string): Promise<string | null> => {
     const result = await archiveCategory(id)
     if (result.error) return result.error
@@ -60,5 +78,5 @@ export function useCategoriesAdmin() {
 
   reload()
 
-  return { loading, error, categories, active, reload, create, update, archive }
+  return { loading, error, categories, active, reload, create, update, archive, savePocketSettings }
 }
