@@ -9,6 +9,7 @@ npm workspaces:
 ```
 apps/mobile/     # Nuxt + Capacitor app (web + Android)
 apps/web/        # Nuxt dashboard web de solo lectura (sin Capacitor); `npm run dev:web` / `generate:web`
+apps/mcp/      # Read-only MCP server (Express, ESM) deployed to Cloud Run; see apps/mcp/README.md
 packages/core/   # @cofinance/core: types, helpers and Firestore services (no Vue/Nuxt deps)
 ```
 
@@ -23,6 +24,9 @@ npm run dev            # Start dev server (SSR disabled, runs client-only)
 npm run generate       # Generate static site (used before Android build)
 npm run android:build  # Full Android build: generate + cap sync + open Android Studio
 npm run typecheck -w packages/core   # Type-check the shared package
+npm run dev:mcp        # MCP server in watch mode (needs apps/mcp/.env)
+npm run build:mcp      # Bundle apps/mcp to apps/mcp/dist
+npm run test:mcp       # apps/mcp tests (vitest)
 ```
 
 Other mobile scripts: `npm run <script> -w apps/mobile` (`build`, `preview`).
@@ -54,6 +58,7 @@ pages/*.vue  →  composables/*.ts  →  @cofinance/core (packages/core/src/serv
 - **`packages/core/src/services/`** — Direct Firestore operations, imported as `@cofinance/core`. Each service returns `{ data, error }`. Never call Firestore directly from components or composables — always go through a service.
 - **`packages/core/src/types/`** — TypeScript interfaces and helper functions. `types/helpers.ts` has date/budget/billing-period utilities. Everything (types + services) is re-exported from `packages/core/src/index.ts`; import with `from '@cofinance/core'`.
 - **`stores/`** — Pinia stores for global state.
+- **`apps/mcp`** — Read-only MCP connector for Claude, deployed to Cloud Run; reads Firestore through `@cofinance/core` as the `mcp-reader` identity (OAuth + email allowlist).
 - **`plugins/firebase.client.ts`** — Calls `configureFirebase()` from `@cofinance/core` with the runtime config. Core never reads Nuxt config itself; any service call before this plugin runs throws `Firebase no configurado`.
 
 ### Key data models
