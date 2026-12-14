@@ -20,6 +20,8 @@ export function createApp(config: Config, deps: { tools: ToolDeps; auth?: AuthWi
 
   const app = express()
   app.disable('x-powered-by')
+  // Con auth se despliega detrás de un proxy (Cloud Run): req.ip sale de X-Forwarded-For (rate limit del SDK)
+  if (!config.devNoAuth) app.set('trust proxy', 1)
 
   app.get('/healthz', (_req, res) => { res.status(200).send('ok') })
 

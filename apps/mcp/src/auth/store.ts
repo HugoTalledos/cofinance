@@ -16,6 +16,8 @@ export interface PendingAuthorization {
   clientState?: string
   scopes: string[]
   resource?: string
+  /** HMAC del nonce de la cookie que liga el flujo al navegador que lo inició. */
+  nonceHash: string
   expiresAt: number
 }
 

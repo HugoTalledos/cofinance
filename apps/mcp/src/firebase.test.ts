@@ -21,7 +21,8 @@ const base: Config = {
   publicBaseUrl: new URL('http://localhost:8787'),
   firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p', appId: 'a' },
   devNoAuth: true,
-  allowedEmails: []
+  allowedEmails: [],
+  allowedRedirectUris: []
 }
 
 describe('startFirebaseSession', () => {

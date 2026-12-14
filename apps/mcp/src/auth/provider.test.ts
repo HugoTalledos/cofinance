@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, type Mock } from 'vitest'
 import type { Response } from 'express'
 import type { OAuthClientInformationFull } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js'
@@ -17,6 +17,7 @@ function makeConfig(allowedEmails: string[] = ['a@x.co']): Config {
     firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p', appId: 'a' },
     devNoAuth: false,
     allowedEmails,
+    allowedRedirectUris: [REDIRECT],
     google: { clientId: 'gid', clientSecret: 'gsecret' },
     tokenSecret: 's'.repeat(32)
   }
@@ -34,6 +35,23 @@ function setup(config = makeConfig()) {
   return { store, provider, authUrl }
 }
 
+/** Respuesta falsa de express que captura la cookie y la página de consentimiento. */
+function fakeRes() {
+  type Fn = Mock<(...args: unknown[]) => unknown>
+  const res = {} as Record<'cookie' | 'set' | 'status' | 'type' | 'send', Fn>
+  for (const name of ['cookie', 'set', 'status', 'type', 'send'] as const) res[name] = vi.fn(() => res)
+  return res
+}
+
+/** Inicia authorize y devuelve el state enviado a Google, el nonce de la cookie y la respuesta. */
+async function startAuthorize(ctx: ReturnType<typeof setup>, c: OAuthClientInformationFull, state?: string) {
+  const res = fakeRes()
+  await ctx.provider.authorize(c, { redirectUri: REDIRECT, codeChallenge: 'reto', state, scopes: [] }, res as unknown as Response)
+  const googleState = ctx.authUrl.mock.calls.at(-1)![0]
+  const nonce = res.cookie.mock.calls.at(-1)![1] as string
+  return { googleState, nonce, res }
+}
+
 /** Recorre authorize → callback (sin HTTP) y devuelve el código emitido. */
 async function issueCode(
   ctx: ReturnType<typeof setup>,
@@ -41,11 +59,8 @@ async function issueCode(
   email = 'a@x.co'
 ): Promise<string> {
   await ctx.store.clients.put(c)
-  const res = { redirect: vi.fn() } as unknown as Response
-  await ctx.provider.authorize(c, { redirectUri: REDIRECT, codeChallenge: 'reto', state: 'st-cliente', scopes: [] }, res)
-  const state = ctx.authUrl.mock.calls.at(-1)![0]
-  expect(res.redirect).toHaveBeenCalledWith(`https://accounts.google.test/auth?state=${state}`)
-  const pending = await ctx.provider.takePending(state)
+  const { googleState, nonce } = await startAuthorize(ctx, c, 'st-cliente')
+  const pending = await ctx.provider.takePending(googleState, nonce)
   expect(pending).toBeDefined()
   return ctx.provider.issueAuthorizationCode(pending!, email)
 }
@@ -110,18 +125,59 @@ describe('CofinanceOAuthProvider', () => {
     const ctx = setup()
     const c = client()
     await ctx.store.clients.put(c)
-    const res = { redirect: vi.fn() } as unknown as Response
-    const params = { redirectUri: REDIRECT, codeChallenge: 'reto', scopes: [] }
-    await ctx.provider.authorize(c, params, res)
-    const usado = ctx.authUrl.mock.calls.at(-1)![0]
-    expect(await ctx.provider.takePending(usado)).toBeDefined()
-    expect(await ctx.provider.takePending(usado)).toBeUndefined()
+    const usado = await startAuthorize(ctx, c)
+    expect(await ctx.provider.takePending(usado.googleState, usado.nonce)).toBeDefined()
+    expect(await ctx.provider.takePending(usado.googleState, usado.nonce)).toBeUndefined()
 
-    await ctx.provider.authorize(c, params, res)
-    const viejo = ctx.authUrl.mock.calls.at(-1)![0]
+    const viejo = await startAuthorize(ctx, c)
     vi.setSystemTime(T0.getTime() + 10 * 60_000 + 1)
-    expect(await ctx.provider.takePending(viejo)).toBeUndefined()
-    expect(await ctx.provider.takePending('inventado')).toBeUndefined()
+    expect(await ctx.provider.takePending(viejo.googleState, viejo.nonce)).toBeUndefined()
+    expect(await ctx.provider.takePending('inventado', viejo.nonce)).toBeUndefined()
+  })
+
+  it('el pendiente exige el nonce de la cookie del mismo navegador', async () => {
+    const ctx = setup()
+    const c = client()
+    await ctx.store.clients.put(c)
+    const a = await startAuthorize(ctx, c)
+    const b = await startAuthorize(ctx, c)
+    expect(await ctx.provider.takePending(a.googleState, b.nonce)).toBeUndefined()
+    expect(await ctx.provider.takePending(b.googleState, '')).toBeUndefined()
+    // Un intento fallido consume el pendiente
+    expect(await ctx.provider.takePending(a.googleState, a.nonce)).toBeUndefined()
+    expect(ctx.store.snapshot()).not.toContain(a.nonce)
+  })
+
+  it('authorize muestra el consentimiento en vez de redirigir y escapa los valores', async () => {
+    const ctx = setup()
+    const c = { ...client(), client_name: '<script>alert(1)</script>' }
+    await ctx.store.clients.put(c)
+    const { res, googleState, nonce } = await startAuthorize(ctx, c)
+    expect(res.cookie).toHaveBeenCalledWith('mcp_oauth_nonce', nonce, expect.objectContaining({
+      httpOnly: true, secure: true, sameSite: 'lax', path: '/oauth', maxAge: 10 * 60_000
+    }))
+    expect(res.set).toHaveBeenCalledWith(expect.objectContaining({ 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }))
+    const html = res.send.mock.calls[0][0] as string
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).toContain('claude.ai')
+    expect(html).toContain(`href="https://accounts.google.test/auth?state=${googleState}"`)
+    expect(html).toContain('Vas a dar acceso de solo lectura a los datos financieros del hogar')
+  })
+
+  it('sin client_name muestra el client_id', async () => {
+    const ctx = setup()
+    const c = client('id-visible')
+    await ctx.store.clients.put(c)
+    const { res } = await startAuthorize(ctx, c)
+    expect(res.send.mock.calls[0][0]).toContain('id-visible')
+  })
+
+  it('registerClient rechaza redirect_uris fuera de la lista', async () => {
+    const { provider } = setup()
+    const malo = { ...client('malo'), redirect_uris: [REDIRECT, 'https://evil.example/cb'] }
+    await expect(provider.clientsStore.registerClient!(malo)).rejects.toMatchObject({ errorCode: 'invalid_redirect_uri' })
+    expect(await provider.clientsStore.getClient('malo')).toBeUndefined()
   })
 
   it('access token vencido se rechaza', async () => {

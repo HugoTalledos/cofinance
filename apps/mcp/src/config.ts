@@ -5,11 +5,17 @@ export interface Config {
   firestoreEmulatorHost?: string
   devNoAuth: boolean
   allowedEmails: string[]
+  /** redirect_uris que se aceptan en el registro dinámico de clientes OAuth. */
+  allowedRedirectUris: string[]
   google?: { clientId: string; clientSecret: string }
   tokenSecret?: string
 }
 
 const TIMEZONE = 'America/Bogota'
+const DEFAULT_REDIRECT_URIS = [
+  'https://claude.ai/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/auth_callback'
+]
 
 /** Lee y valida la configuración. Lanza Error con mensaje legible si es inválida. */
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -19,6 +25,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   }
   if (env.TZ !== TIMEZONE) {
     throw new Error(`TZ debe ser ${TIMEZONE} (actual: ${env.TZ ?? 'sin definir'})`)
+  }
+
+  const firestoreEmulatorHost = env.FIRESTORE_EMULATOR_HOST_CLIENT?.trim() || undefined
+  if (firestoreEmulatorHost && !devNoAuth) {
+    throw new Error('El emulador solo se admite con MCP_DEV_NO_AUTH=1')
   }
 
   const required = (name: string): string => {
@@ -54,13 +65,17 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     .map(e => e.trim().toLowerCase())
     .filter(Boolean)
 
+  const redirectList = (env.ALLOWED_REDIRECT_URIS ?? '').split(',').map(u => u.trim()).filter(Boolean)
+  const allowedRedirectUris = redirectList.length > 0 ? redirectList : DEFAULT_REDIRECT_URIS
+
   const config: Config = {
     port,
     publicBaseUrl,
     firebase,
-    firestoreEmulatorHost: env.FIRESTORE_EMULATOR_HOST_CLIENT?.trim() || undefined,
+    firestoreEmulatorHost,
     devNoAuth,
-    allowedEmails
+    allowedEmails,
+    allowedRedirectUris
   }
 
   if (!devNoAuth) {

@@ -17,7 +17,8 @@ const config: Config = {
   publicBaseUrl: new URL('http://localhost'),
   firebase: { apiKey: 'k', authDomain: 'd', projectId: 'p', appId: 'a' },
   devNoAuth: true,
-  allowedEmails: []
+  allowedEmails: [],
+  allowedRedirectUris: []
 }
 
 const tools: ToolDeps = {
@@ -36,6 +37,12 @@ const tools: ToolDeps = {
 describe('createApp', () => {
   it('sin auth fuera de modo dev se niega a crear la app', () => {
     expect(() => createApp({ ...config, devNoAuth: false }, { tools })).toThrow()
+  })
+
+  it('confía en un proxy solo con auth (Cloud Run)', () => {
+    expect(createApp(config, { tools }).get('trust proxy')).toBe(false)
+    const auth = { router: express.Router(), bearer: ((_req, _res, next) => next()) as AuthWiring['bearer'] }
+    expect(createApp({ ...config, devNoAuth: false }, { tools, auth }).get('trust proxy')).toBe(1)
   })
 
   it('GET /healthz responde 200', async () => {
@@ -85,6 +92,7 @@ describe('createApp con OAuth', () => {
     ...config,
     devNoAuth: false,
     allowedEmails: ['hugo@gmail.com'],
+    allowedRedirectUris: ['https://claude.ai/api/mcp/auth_callback'],
     google: { clientId: 'gid', clientSecret: 'gsecret' },
     tokenSecret: 's'.repeat(32)
   }
@@ -104,7 +112,7 @@ describe('createApp con OAuth', () => {
     return { app, google }
   }
 
-  /** Registra un cliente, inicia /authorize y devuelve el state enviado a Google. */
+  /** Registra un cliente, inicia /authorize (página de consentimiento) y devuelve state y cookie. */
   async function startAuthorization(app: ReturnType<typeof createApp>) {
     const reg = await request(app).post('/register')
       .send({ redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'] })
@@ -117,11 +125,58 @@ describe('createApp con OAuth', () => {
       code_challenge: CHALLENGE,
       code_challenge_method: 'S256',
       state: 'estado-cliente'
-    }).expect(302)
-    const googleUrl = new URL(auth.headers.location)
+    }).expect(200)
+    expect(auth.headers.location).toBeUndefined()
+    const href = /href="([^"]+)"/.exec(auth.text)![1].replaceAll('&amp;', '&')
+    const googleUrl = new URL(href)
     expect(googleUrl.origin).toBe('https://accounts.google.test')
-    return { clientId, state: googleUrl.searchParams.get('state')! }
+    const setCookie = ([] as string[]).concat(auth.headers['set-cookie'] ?? [])
+    const nonceCookie = setCookie.find(c => c.startsWith('mcp_oauth_nonce='))!
+    expect(nonceCookie).toBeDefined()
+    return { clientId, state: googleUrl.searchParams.get('state')!, cookie: nonceCookie.split(';')[0], setCookie: nonceCookie, consent: auth }
   }
+
+  it('/register rechaza un redirect_uri fuera de la lista', async () => {
+    const { app } = setup({ email: 'hugo@gmail.com', email_verified: true })
+    const res = await request(app).post('/register')
+      .send({ redirect_uris: ['https://evil.example/cb'], token_endpoint_auth_method: 'none' })
+      .expect(400)
+    expect(res.body.error).toBe('invalid_redirect_uri')
+  })
+
+  it('/authorize muestra la página de consentimiento con cookie ligada al navegador', async () => {
+    const { app } = setup({ email: 'hugo@gmail.com', email_verified: true })
+    const { consent, setCookie } = await startAuthorization(app)
+    expect(consent.headers['content-type']).toMatch(/text\/html/)
+    expect(consent.headers['cache-control']).toBe('no-store')
+    expect(consent.headers['x-frame-options']).toBe('DENY')
+    expect(consent.headers['content-security-policy']).toContain("frame-ancestors 'none'")
+    expect(consent.text).toContain('Vas a dar acceso de solo lectura a los datos financieros del hogar')
+    expect(consent.text).toContain('Continuar con Google')
+    expect(consent.text).toContain('claude.ai')
+    expect(setCookie).toMatch(/HttpOnly/i)
+    expect(setCookie).toMatch(/Secure/i)
+    expect(setCookie).toMatch(/SameSite=Lax/i)
+    expect(setCookie).toMatch(/Path=\/oauth/)
+    expect(setCookie).toMatch(/Max-Age=600/)
+  })
+
+  it('callback sin cookie → 400 sin redirect y sin llamar a Google', async () => {
+    const { app, google } = setup({ email: 'hugo@gmail.com', email_verified: true })
+    const { state } = await startAuthorization(app)
+    const res = await request(app).get('/oauth/google/callback').query({ state, code: 'g-code' }).expect(400)
+    expect(res.headers.location).toBeUndefined()
+    expect(google.verify).not.toHaveBeenCalled()
+  })
+
+  it('callback con cookie de otro navegador → 400 sin redirect', async () => {
+    const { app, google } = setup({ email: 'hugo@gmail.com', email_verified: true })
+    const { state } = await startAuthorization(app)
+    const res = await request(app).get('/oauth/google/callback')
+      .set('Cookie', 'mcp_oauth_nonce=otro-valor').query({ state, code: 'g-code' }).expect(400)
+    expect(res.headers.location).toBeUndefined()
+    expect(google.verify).not.toHaveBeenCalled()
+  })
 
   it('POST /mcp sin token → 401 con resource_metadata', async () => {
     const { app } = setup({ email: 'hugo@gmail.com', email_verified: true })
@@ -158,8 +213,8 @@ describe('createApp con OAuth', () => {
 
   it('callback con correo no autorizado → 403 y sin redirect', async () => {
     const { app } = setup({ email: 'intruso@gmail.com', email_verified: true })
-    const { state } = await startAuthorization(app)
-    const res = await request(app).get('/oauth/google/callback').query({ state, code: 'g-code' }).expect(403)
+    const { state, cookie } = await startAuthorization(app)
+    const res = await request(app).get('/oauth/google/callback').set('Cookie', cookie).query({ state, code: 'g-code' }).expect(403)
     expect(res.headers.location).toBeUndefined()
     expect(res.text).toBe('Este correo no tiene acceso')
   })
@@ -167,7 +222,7 @@ describe('createApp con OAuth', () => {
   it('callback con state ausente o desconocido → 400 sin redirect', async () => {
     const { app, google } = setup({ email: 'hugo@gmail.com', email_verified: true })
     for (const query of [{ code: 'g-code' }, { state: 'inventado', code: 'g-code' }]) {
-      const res = await request(app).get('/oauth/google/callback').query(query).expect(400)
+      const res = await request(app).get('/oauth/google/callback').set('Cookie', 'mcp_oauth_nonce=x').query(query).expect(400)
       expect(res.headers.location).toBeUndefined()
     }
     expect(google.verify).not.toHaveBeenCalled()
@@ -175,22 +230,24 @@ describe('createApp con OAuth', () => {
 
   it('callback con fallo de Google → 502 sin redirect', async () => {
     const { app } = setup(new Error('id token inválido'))
-    const { state } = await startAuthorization(app)
-    const res = await request(app).get('/oauth/google/callback').query({ state, code: 'g-code' }).expect(502)
+    const { state, cookie } = await startAuthorization(app)
+    const res = await request(app).get('/oauth/google/callback').set('Cookie', cookie).query({ state, code: 'g-code' }).expect(502)
     expect(res.headers.location).toBeUndefined()
   })
 
   it('flujo completo: callback, /token con PKCE y POST /mcp con el access token', async () => {
     const { app } = setup({ email: 'Hugo@Gmail.com', email_verified: true })
-    const { clientId, state } = await startAuthorization(app)
-    const cb = await request(app).get('/oauth/google/callback').query({ state, code: 'g-code' }).expect(302)
+    const { clientId, state, cookie } = await startAuthorization(app)
+    const cb = await request(app).get('/oauth/google/callback').set('Cookie', cookie).query({ state, code: 'g-code' }).expect(302)
+    // La cookie se borra al volver de Google
+    expect(([] as string[]).concat(cb.headers['set-cookie'] ?? []).join()).toMatch(/mcp_oauth_nonce=;.*Expires=Thu, 01 Jan 1970/)
     const back = new URL(cb.headers.location)
     expect(`${back.origin}${back.pathname}`).toBe(REDIRECT)
     expect(back.searchParams.get('state')).toBe('estado-cliente')
     const code = back.searchParams.get('code')!
 
     // El state de Google ya se consumió
-    await request(app).get('/oauth/google/callback').query({ state, code: 'g-code' }).expect(400)
+    await request(app).get('/oauth/google/callback').set('Cookie', cookie).query({ state, code: 'g-code' }).expect(400)
 
     // PKCE incorrecto se rechaza
     await request(app).post('/token').type('form')

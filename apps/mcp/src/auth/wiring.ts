@@ -5,8 +5,19 @@ import type { AuthWiring } from '../app'
 import type { Config } from '../config'
 import { isAllowed } from './allowlist'
 import { GOOGLE_CALLBACK_PATH, type GoogleLogin } from './google'
-import { CofinanceOAuthProvider } from './provider'
+import { CofinanceOAuthProvider, NONCE_COOKIE, NONCE_COOKIE_OPTIONS } from './provider'
 import type { OAuthStore } from './store'
+
+/** Valor de una cookie a partir de la cabecera Cookie (sin dependencias extra). */
+function readCookie(header: string | undefined, name: string): string {
+  for (const part of (header ?? '').split(';')) {
+    const eq = part.indexOf('=')
+    if (eq > 0 && part.slice(0, eq).trim() === name) {
+      try { return decodeURIComponent(part.slice(eq + 1).trim()) } catch { return '' }
+    }
+  }
+  return ''
+}
 
 /** Arma las rutas OAuth (SDK + callback de Google) y el middleware bearer para /mcp. */
 export function createAuthWiring(config: Config, store: OAuthStore, google: GoogleLogin): AuthWiring {
@@ -21,8 +32,13 @@ export function createAuthWiring(config: Config, store: OAuthStore, google: Goog
     res.set('Cache-Control', 'no-store')
     const text = (status: number, message: string) => { res.status(status).type('text/plain; charset=utf-8').send(message) }
 
+    // La cookie solo sirve una vez: se borra pase lo que pase
+    const nonce = readCookie(req.headers.cookie, NONCE_COOKIE)
+    res.clearCookie(NONCE_COOKIE, NONCE_COOKIE_OPTIONS)
+    if (!nonce) return text(400, 'Falta la cookie de la autorización: abre el enlace en el mismo navegador donde empezaste.')
+
     const state = typeof req.query.state === 'string' ? req.query.state : ''
-    const pending = state ? await provider.takePending(state) : undefined
+    const pending = state ? await provider.takePending(state, nonce) : undefined
     if (!pending) return text(400, 'Solicitud de autorización inválida o vencida. Vuelve a conectar desde Claude.')
 
     const googleCode = typeof req.query.code === 'string' ? req.query.code : ''

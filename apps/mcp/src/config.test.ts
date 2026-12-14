@@ -62,6 +62,28 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, FIREBASE_PROJECT_ID: '' })).toThrow(/FIREBASE_PROJECT_ID/)
   })
 
+  it('ALLOWED_REDIRECT_URIS por defecto son los callbacks de Claude', () => {
+    expect(loadConfig(base).allowedRedirectUris).toEqual([
+      'https://claude.ai/api/mcp/auth_callback',
+      'https://claude.com/api/mcp/auth_callback'
+    ])
+  })
+
+  it('ALLOWED_REDIRECT_URIS se lee separado por comas', () => {
+    const c = loadConfig({ ...base, ALLOWED_REDIRECT_URIS: ' https://a.example/cb , https://b.example/cb ,' })
+    expect(c.allowedRedirectUris).toEqual(['https://a.example/cb', 'https://b.example/cb'])
+  })
+
+  it('lanza si se usa el emulador con auth', () => {
+    expect(() => loadConfig({ ...base, FIRESTORE_EMULATOR_HOST_CLIENT: 'localhost:8080' }))
+      .toThrow('El emulador solo se admite con MCP_DEV_NO_AUTH=1')
+  })
+
+  it('el emulador se admite con MCP_DEV_NO_AUTH=1', () => {
+    const c = loadConfig({ ...base, NODE_ENV: 'development', MCP_DEV_NO_AUTH: '1', FIRESTORE_EMULATOR_HOST_CLIENT: 'localhost:8080' })
+    expect(c.firestoreEmulatorHost).toBe('localhost:8080')
+  })
+
   it('lanza si PORT no es válido', () => {
     expect(() => loadConfig({ ...base, PORT: 'abc' })).toThrow(/PORT/)
   })
