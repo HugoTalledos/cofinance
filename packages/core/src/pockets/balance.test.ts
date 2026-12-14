@@ -27,6 +27,17 @@ describe('saldo del bolsillo', () => {
     expect(computePocketBalance(pocket, [tx({ amount: 50, date: '2026-11-02T05:00:00.000Z' })], TODAY)).toBe(1050)
   })
 
+  it('cuenta un gasto de hoy en la noche (ISO UTC del día siguiente)', () => {
+    const evening = new Date(2026, 10, 2, 20, 30).toISOString()
+    expect(computePocketBalance(pocket, [tx({ amount: 50, date: evening })], TODAY)).toBe(1050)
+  })
+
+  it('un gasto con origen hacia otra categoría de ahorro no resta del bolsillo', () => {
+    const other: Category = { ...pocket, id: 'trip', name: 'Viaje' }
+    const transfer = tx({ amount: 200, categoryId: 'trip', paymentMethod: 'debit_card', sourcePocketId: 'p' })
+    expect(computePocketBalance(pocket, [transfer], TODAY, [pocket, other])).toBe(1000)
+  })
+
   it('puede quedar negativo', () => {
     const withdrawal = tx({ amount: 5000, categoryId: 'car', paymentMethod: 'debit_card', sourcePocketId: 'p' })
     expect(computePocketBalance(pocket, [withdrawal], TODAY)).toBe(-4000)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, computed, ref } from 'vue'
+import { reactive, computed, ref, watch } from 'vue'
 import type { Category, MovementPayload, MovementFormValue, PocketOption } from './CreateMovementForm.type'
 import { useToast } from '~/components/Toast/useToast'
 import { formatDateToString, cardToday, validateCardPayment, isCardConfigured } from '@cofinance/core'
@@ -68,6 +68,11 @@ function selectPocket(id: string) {
   if (id && selectedCategory.value?.isSaving) form.categoryId = ''
 }
 
+// Al volver a débito con un bolsillo ya elegido, una categoría de ahorro elegida en otro medio se limpia
+watch(selectedPocket, pocket => {
+  if (pocket && selectedCategory.value?.isSaving) form.categoryId = ''
+})
+
 const categorySearch = ref('')
 
 const filteredCategories = computed(() => {
@@ -108,6 +113,7 @@ const isValid = computed(() => {
     return Boolean(form.detail && form.value && form.value > 0)
   }
   if (requiresCreditCard.value && !selectedCreditCard.value) return false
+  if (selectedPocket.value && selectedCategory.value?.isSaving) return false
   return Boolean(selectedCategory.value && form.detail && form.value && form.value > 0)
 })
 

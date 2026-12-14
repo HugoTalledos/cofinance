@@ -5,6 +5,7 @@ import type { ApiResponse, Category } from '../types'
 /**
  * Saldo de cada bolsillo configurado, en una sola consulta desde la fecha de inicio
  * más antigua. Sin dateTo: las fechas ISO de hoy quedarían fuera de 'YYYY-MM-DD'.
+ * Recibe todas las categorías: las de ahorro sirven para descartar traspasos.
  */
 export const getPocketBalances = async (pockets: Category[], today: string): Promise<ApiResponse<Record<string, number>>> => {
   const configured = pockets.filter(isPocketConfigured)
@@ -13,6 +14,6 @@ export const getPocketBalances = async (pockets: Category[], today: string): Pro
   const result = await getTransactions({ dateFrom })
   if (result.error) return { data: null, error: result.error, loading: false }
   const balances: Record<string, number> = {}
-  for (const p of configured) balances[p.id] = computePocketBalance(p, result.data ?? [], today)!
+  for (const p of configured) balances[p.id] = computePocketBalance(p, result.data ?? [], today, pockets)!
   return { data: balances, error: null, loading: false }
 }

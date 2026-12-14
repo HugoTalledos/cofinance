@@ -25,7 +25,8 @@ export const usePockets = () => {
       savingCategories.value = activeCategories(all)
         .filter(c => c.isSaving)
         .sort((a, b) => a.name.localeCompare(b.name, 'es'))
-      const result = await getPocketBalances(pockets.value, cardToday())
+      // Todas las categorías: las de ahorro sin configurar también sirven para descartar traspasos
+      const result = await getPocketBalances(all, cardToday())
       if (result.error) throw new Error(result.error)
       balances.value = result.data ?? {}
     } catch (err) {
