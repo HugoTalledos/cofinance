@@ -1,4 +1,5 @@
 import type { Category, CategoryInput, CategoryUpdate } from '../types'
+import { validateCardSettings } from '../cards/balance'
 
 export const isCategoryActive = (category: Category): boolean => category.archivedAt == null
 
@@ -49,5 +50,33 @@ export const buildCategoryUpdate = (category: Category, form: CategoryEditForm):
   if (icon && icon !== (category.icon ?? '')) update.icon = icon
   const budget = form.budget ?? 0
   if (budget !== category.budget) update.budget = budget
+  return update
+}
+
+/** Configuración de un bolsillo (categoría de ahorro); se edita solo desde la web */
+export interface PocketSettingsForm {
+  openingBalance: number | null
+  trackingStartDate: string
+  bank: string
+}
+
+export const toPocketSettingsForm = (category: Category): PocketSettingsForm => ({
+  openingBalance: category.openingBalance ?? null,
+  trackingStartDate: category.trackingStartDate ?? '',
+  bank: category.bank ?? '',
+})
+
+export const validatePocketSettings = (form: PocketSettingsForm, today: string): string | null =>
+  validateCardSettings(
+    { openingBalance: form.openingBalance ?? NaN, trackingStartDate: form.trackingStartDate, statementDay: null, paymentDay: null },
+    today
+  )
+
+export const buildPocketSettingsUpdate = (category: Category, form: PocketSettingsForm): CategoryUpdate => {
+  const update: CategoryUpdate = {}
+  if (form.openingBalance !== null && form.openingBalance !== category.openingBalance) update.openingBalance = form.openingBalance
+  if (form.trackingStartDate && form.trackingStartDate !== category.trackingStartDate) update.trackingStartDate = form.trackingStartDate
+  const bank = form.bank.trim()
+  if (bank && bank !== category.bank) update.bank = bank
   return update
 }

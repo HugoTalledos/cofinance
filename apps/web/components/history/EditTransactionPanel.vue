@@ -31,7 +31,8 @@ const emptyForm = (): TransactionEditForm => ({
   amount: null,
   categoryId: '',
   paymentMethod: null,
-  creditCardId: null
+  creditCardId: null,
+  sourcePocketId: null
 })
 
 const form = ref<TransactionEditForm>(emptyForm())
