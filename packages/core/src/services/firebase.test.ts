@@ -39,3 +39,18 @@ it('no conecta al emulador sin dev', async () => {
   getFirestoreInstance()
   expect(connectFirestoreEmulator).not.toHaveBeenCalled()
 })
+
+it('inicializa Firestore sin window (Node)', async () => {
+  vi.unstubAllGlobals()
+  const { configureFirebase, getFirestoreInstance } = await import('./firebase')
+  configureFirebase(opts)
+  expect(getFirestoreInstance()).toEqual({ kind: 'db' })
+})
+
+it('pasa mockUserToken al emulador cuando se indica', async () => {
+  const { connectFirestoreEmulator } = await import('firebase/firestore')
+  const { configureFirebase, getFirestoreInstance } = await import('./firebase')
+  configureFirebase(opts, { firestoreEmulatorHost: 'localhost:8080', emulatorMockUserId: 'mcp-reader' })
+  const db = getFirestoreInstance()
+  expect(connectFirestoreEmulator).toHaveBeenCalledWith(db, 'localhost', 8080, { mockUserToken: { sub: 'mcp-reader' } })
+})

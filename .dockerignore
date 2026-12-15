@@ -1,0 +1,12 @@
+**/node_modules
+**/.output
+**/.nuxt
+**/dist
+apps/mobile/android
+.emulator-data
+.git
+.superpowers
+firebase-export-*
+**/.env
+**/.env.*
+!**/.env.example
