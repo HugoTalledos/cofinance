@@ -1,0 +1,16 @@
+# Lo que `gcloud builds submit` NO sube a Cloud Build (mismo criterio que .dockerignore).
+# Sin este archivo gcloud usaría .gitignore y subiría, por ejemplo, apps/mobile/android.
+.gcloudignore
+.git
+.gitignore
+**/node_modules
+**/.output
+**/.nuxt
+**/dist
+apps/mobile/android
+.emulator-data
+.superpowers
+firebase-export-*
+**/.env
+**/.env.*
+!**/.env.example

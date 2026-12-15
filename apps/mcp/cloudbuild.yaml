@@ -1,0 +1,17 @@
+# Construye la imagen del MCP en Cloud Build (máquinas linux/amd64, sin Docker local)
+# y la sube a Artifact Registry. Se lanza desde la raíz del monorepo:
+#   gcloud builds submit --config apps/mcp/cloudbuild.yaml --substitutions=_REGION=us-east1,_REPO=cofinance .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - apps/mcp/Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/cofinance-mcp:latest
+      - .
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/cofinance-mcp:latest
+substitutions:
+  _REGION: us-east1
+  _REPO: cofinance
