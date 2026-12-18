@@ -49,4 +49,57 @@ describe('parseCapture', () => {
     expect(r.description).toBe('x'.repeat(60))
     expect(r.amount).toBeNull()
   })
+
+  describe('bancolombia', () => {
+    const bco = (text: string) => parseCapture(n(sms, '85540', text))
+    const base = { source: 'bancolombia', paymentMethod: 'debit_card', matched: true }
+
+    it('compra con T.Deb', () => {
+      expect(bco('Bancolombia: Compraste $2.655.371,00 en RAPPIPAY con tu T.Deb *3113, el 02/11/2026 a las 09:32. Si tienes dudas, encuentranos aqui: 6045109095 o 018000931987. Estamos cerca.'))
+        .toEqual({ ...base, kind: 'purchase', amount: 2655371, description: 'RAPPIPAY', date: '2026-11-02' })
+    })
+    it('compra formato viejo toma la fecha y no la hora', () => {
+      expect(bco('Bancolombia le informa Compra por $21.930,00 en TIENDA D1 SOGAMOSO U 17:21. 30/06/2024 T.Deb *0963. Inquietudes al 6045109095/018000931987.'))
+        .toEqual({ ...base, kind: 'purchase', amount: 21930, description: 'TIENDA D1 SOGAMOSO U', date: '2024-06-30' })
+    })
+    it('pagaste a un destino', () => {
+      expect(bco('Bancolombia: Pagaste $93,500.00 a AKUA COLOMBIA ACQUIRING S A desde tu producto 5284 el 05/12/2026 12:47:18. ¿Dudas? Llamanos al 6045109095. Estamos cerca'))
+        .toEqual({ ...base, kind: 'purchase', amount: 93500, description: 'AKUA COLOMBIA ACQUIRING S A', date: '2026-12-05' })
+    })
+    it('transferencia con año de 2 dígitos', () => {
+      expect(bco('Bancolombia: Transferiste $7,900.00 desde tu cuenta *5284 a la cuenta *3103309994 el 16/12/26 a las 12:31. ¿Dudas? Llamanos al 018000931987. Estamos cerca.'))
+        .toEqual({ ...base, kind: 'transfer', amount: 7900, description: 'Transferencia a cuenta *9994', date: '2026-12-16' })
+    })
+    it('transferencia a una llave Bre-b', () => {
+      expect(bco('Bancolombia: NOMBRE, transferiste $165,000.00 a la llave @llave123 desde tu cuenta *5284 a JUAN PEREZ el 10/11/26 a las 11:46. Con Bre-b es de una y gratis. Dudas al 018000912345.'))
+        .toEqual({ ...base, kind: 'transfer', amount: 165000, description: 'Transferencia a JUAN PEREZ', date: '2026-11-10' })
+    })
+    it('pago con código QR', () => {
+      expect(bco('Bancolombia: NOMBRE APELLIDO pagaste $19,000.00 por codigo QR desde tu cuenta *5284 a la llave 0029595113 el 09/12/2026 a las 16:22. Con codigo QR es facil y de una. Dudas al 018000912345.'))
+        .toEqual({ ...base, kind: 'transfer', amount: 19000, description: 'Pago QR', date: '2026-12-09' })
+    })
+    it('transferencia con QR', () => {
+      expect(bco('Realizaste una transferencia con QR por $15.000,00 desde cta 5284 a cta 2212. 10/05/2025 14:03. Dudas al 018000931987. Bancolombia'))
+        .toEqual({ ...base, kind: 'transfer', amount: 15000, description: 'Pago QR', date: '2025-05-10' })
+    })
+    it('retiro', () => {
+      expect(bco('Bancolombia: Retiraste $20,000 en nuestro corresponsal BARRIO LAS QUINTAS TUNJA 6 en TUNJA, el 24/11/26 a las 16:35. Si tienes dudas, hablemos: 018000931987. A tu lado siempre.'))
+        .toEqual({ ...base, kind: 'transfer', amount: 20000, description: 'Retiro en nuestro corresponsal BARRIO LAS QUINTAS TUNJA 6 en TUNJA', date: '2026-11-24' })
+    })
+    it('retiro en cajero', () => {
+      expect(bco('Bancolombia: Retiraste $200.000,00 en EXITOSOGAM1 de tu T.Deb **0963 el 31/01/2026 a las 17:58. Si tienes dudas, llamanos al 6045109095. Estamos cerca'))
+        .toEqual({ ...base, kind: 'transfer', amount: 200000, description: 'Retiro en EXITOSOGAM1', date: '2026-01-31' })
+    })
+    it('transferencia por QR con fecha AAAA/MM/DD', () => {
+      expect(bco('Bancolombia: Transferiste $12.000,00 por QR desde tu cuenta 5284 a la cuenta 5059, el 2026/01/07 10:15. Dudas al 018000931987.'))
+        .toEqual({ ...base, kind: 'transfer', amount: 12000, description: 'Pago QR', date: '2026-01-07' })
+    })
+    it('un pago de Bancolombia a Bancoomeva es de Bancolombia', () => {
+      expect(bco('Bancolombia: Pagaste $500,000.00 a Bancoomeva desde tu producto *5284 el 01/12/2025 11:11:20. ¿Dudas? Llamanos al 6045109095. Estamos cerca'))
+        .toEqual({ ...base, kind: 'purchase', amount: 500000, description: 'Bancoomeva', date: '2025-12-01' })
+    })
+    it('formato desconocido de Bancolombia cae al respaldo', () => {
+      expect(bco('Bancolombia: Algo nuevo por $5.000')).toMatchObject({ source: 'bancolombia', amount: 5000, matched: false })
+    })
+  })
 })
