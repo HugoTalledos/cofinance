@@ -8,7 +8,7 @@ export const useRecurringList = (
   onPaid?: (expense: RecurringExpense, amount: number) => void
 ) => {
   const { user } = useAuth()
-  const { expenses, isPaid, markPaid } = useRecurringExpenses()
+  const { expenses, isPaid, markPaid, unmarkPaid } = useRecurringExpenses()
   const { addTransaction } = useTransactions()
 
   const showAmountPopup = ref(false)
@@ -36,7 +36,19 @@ export const useRecurringList = (
     })
   }
 
+  /** Lista de control: solo marca; el movimiento llega por el pago capturado */
   async function handleTap(expense: RecurringExpense) {
+    if (isPaid.value(expense.id)) return
+    await markPaid(expense.id)
+  }
+
+  async function handleUnmark(expense: RecurringExpense) {
+    if (!isPaid.value(expense.id)) return
+    await unmarkPaid(expense.id)
+  }
+
+  /** Para pagos que no notifica el banco: marca y crea el movimiento */
+  async function registerMovement(expense: RecurringExpense) {
     if (isPaid.value(expense.id)) return
     if (expense.fixedAmount !== null) {
       if (!await markPaid(expense.id, expense.fixedAmount)) return
@@ -50,7 +62,7 @@ export const useRecurringList = (
   }
 
   async function confirmVariableAmount() {
-    if (!pendingExpenseId.value || popupAmount.value === null) return
+    if (!pendingExpenseId.value || popupAmount.value === null || popupAmount.value <= 0) return
     const id = pendingExpenseId.value
     const amount = popupAmount.value
     const expense = expenses.value.find(e => e.id === id)
@@ -73,6 +85,8 @@ export const useRecurringList = (
     popupAmount,
     pendingExpenseName,
     handleTap,
+    handleUnmark,
+    registerMovement,
     confirmVariableAmount,
     cancelAmountPopup,
   }
