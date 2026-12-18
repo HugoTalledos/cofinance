@@ -4,6 +4,8 @@ import {
   updateRecurringExpense,
   deleteRecurringExpense,
   getRecurringExpenses,
+  clearRecurringPaid,
+  markPaidFields,
 } from '@cofinance/core'
 import type {
   RecurringExpense,
@@ -105,17 +107,40 @@ export const useRecurringExpenses = () => {
     }
   }
 
-  const markPaid = async (id: string, amount: number | null): Promise<boolean> => {
+  /**
+   * Marca el recurrente como pagado en el periodo. Sin monto usa el del propio
+   * recurrente (lista de control); con monto lo guarda (al registrar movimiento).
+   */
+  const markPaid = async (id: string, amount?: number | null): Promise<boolean> => {
     const idx = expenses.value.findIndex(e => e.id === id)
     if (idx === -1) return false
 
     const previous = expenses.value[idx]
-    const lastPaid = { lastPaidAt: Date.now(), lastPaidAmount: amount }
+    const lastPaid = amount === undefined
+      ? markPaidFields(previous, Date.now())
+      : { lastPaidAt: Date.now(), lastPaidAmount: amount, lastPaidManual: false }
     expenses.value[idx] = { ...previous, ...lastPaid }
 
     const result = await updateRecurringExpense(id, lastPaid)
     if (result.error) {
       // Revertimos para no mostrar como pagado algo que no quedó guardado
+      expenses.value[idx] = previous
+      error.value = result.error
+      return false
+    }
+    return true
+  }
+
+  const unmarkPaid = async (id: string): Promise<boolean> => {
+    const idx = expenses.value.findIndex(e => e.id === id)
+    if (idx === -1) return false
+
+    const previous = expenses.value[idx]
+    const { lastPaidAt: _lastPaidAt, ...unmarked } = previous
+    expenses.value[idx] = unmarked
+
+    const result = await clearRecurringPaid(id)
+    if (result.error) {
       expenses.value[idx] = previous
       error.value = result.error
       return false
@@ -170,5 +195,6 @@ export const useRecurringExpenses = () => {
     editExpense,
     removeExpense,
     markPaid,
+    unmarkPaid,
   }
 }

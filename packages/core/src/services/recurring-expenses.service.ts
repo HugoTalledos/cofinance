@@ -48,6 +48,20 @@ export const updateRecurringExpense = async (
   return response
 }
 
+/** Desmarca el pago del periodo borrando lastPaidAt */
+export const clearRecurringPaid = async (id: string): Promise<ApiResponse<boolean>> => {
+  const response: ApiResponse<boolean> = { data: null, error: null, loading: false }
+  try {
+    const db = useFirestoreDb()
+    if (!db) throw new Error('Firestore no disponible')
+    await updateDoc(doc(db, COLLECTIONS.RECURRING_EXPENSES, id), { lastPaidAt: deleteField() })
+    response.data = true
+  } catch (error) {
+    response.error = error instanceof Error ? error.message : 'Error al desmarcar gasto recurrente'
+  }
+  return response
+}
+
 export const deleteRecurringExpense = async (id: string): Promise<ApiResponse<boolean>> => {
   const response: ApiResponse<boolean> = { data: null, error: null, loading: false }
   try {

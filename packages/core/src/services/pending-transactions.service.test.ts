@@ -98,8 +98,22 @@ describe('confirmPendingTransaction', () => {
   it('marca el recurrente', async () => {
     await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
     expect(updateRecurringExpense).toHaveBeenCalledWith('r1', {
-      lastPaidAt: new Date(2026, 10, 22).getTime(), lastPaidAmount: 12400
+      lastPaidAt: new Date(2026, 10, 22).getTime(), lastPaidAmount: 12400, lastPaidManual: false
     })
+  })
+  it('reemplaza la marca manual del mismo periodo con el pago real', async () => {
+    vi.mocked(getRecurringExpenses).mockResolvedValue(
+      ok([{ id: 'r1', name: 'Gopass', lastPaidAt: new Date(2026, 10, 22, 18).getTime(), lastPaidAmount: 9000, lastPaidManual: true }]) as any)
+    await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(updateRecurringExpense).toHaveBeenCalledWith('r1', {
+      lastPaidAt: new Date(2026, 10, 22).getTime(), lastPaidAmount: 12400, lastPaidManual: false
+    })
+  })
+  it('no pisa una marca manual de un periodo posterior', async () => {
+    vi.mocked(getRecurringExpenses).mockResolvedValue(
+      ok([{ id: 'r1', name: 'Gopass', lastPaidAt: new Date(2026, 10, 25).getTime(), lastPaidManual: true }]) as any)
+    await confirmPendingTransaction(pending({ recurringExpenseId: 'r1' }), input())
+    expect(updateRecurringExpense).not.toHaveBeenCalled()
   })
   it('no pisa un pago más reciente del recurrente', async () => {
     vi.mocked(getRecurringExpenses).mockResolvedValue(

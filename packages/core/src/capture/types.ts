@@ -8,7 +8,7 @@ export interface CapturedNotification {
   postTime: number
 }
 
-export type CaptureSource = 'nu' | 'nequi' | 'bancoomeva' | 'unknown'
+export type CaptureSource = 'nu' | 'nequi' | 'bancoomeva' | 'bancolombia' | 'unknown'
 
 export interface ParsedPayment {
   source: CaptureSource

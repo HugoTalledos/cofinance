@@ -9,6 +9,7 @@ import { useAuth } from '~/composables/useLogin'
 import { useCategories } from '~/composables/useCategories'
 import { useCreditCards } from '~/composables/useCreditCards'
 import { usePockets } from '~/composables/usePockets'
+import { useRecurringExpenses } from '~/composables/useRecurringExpenses'
 import { useToast } from '~/components/Toast/useToast'
 import { activeCategories } from '@cofinance/core'
 import type { PendingTransaction, TransactionInput } from '@cofinance/core'
@@ -21,15 +22,20 @@ const { pockets, balances, fetchPockets } = usePockets()
 const pocketOptions = computed(() =>
   pockets.value.map(p => ({ id: p.id, name: p.name, balance: balances.value[p.id] ?? null }))
 )
-const { pending, available, permissionGranted, error, checkPermission, enable, fetchPending, confirm, discard } =
+const { pending, available, permissionGranted, error, checkPermission, enable, fetchPending, confirm, discard, setRecurringLink } =
   usePendingTransactions()
+const { expenses: recurringExpenses, fetchExpenses } = useRecurringExpenses()
+
+function linkPending(p: PendingTransaction, recurringId: string | null) {
+  setRecurringLink(p.id, recurringId ? recurringExpenses.value.find(e => e.id === recurringId) ?? null : null)
+}
 
 const editing = ref<PendingTransaction | null>(null)
 const formRef = ref<InstanceType<typeof CreateMovementForm> | null>(null)
 const saving = ref(false)
 
 onMounted(async () => {
-  await Promise.all([fetchPending(), fetchCategories(), fetchCreditCards(), fetchPockets(), checkPermission()])
+  await Promise.all([fetchPending(), fetchCategories(), fetchCreditCards(), fetchPockets(), fetchExpenses(), checkPermission()])
 })
 
 const initialValue = computed<MovementFormValue | undefined>(() => {
@@ -123,6 +129,8 @@ async function discardPending(p: PendingTransaction) {
           v-for="item in pending"
           :key="item.id"
           :pending="item"
+          :recurring="recurringExpenses"
+          @link="id => linkPending(item, id)"
           @confirm="confirmDirect(item)"
           @edit="editing = item"
           @discard="discardPending(item)"

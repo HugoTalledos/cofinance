@@ -33,6 +33,8 @@ public class PaymentNotificationListener extends NotificationListenerService {
     private static final Set<String> SMS_PACKAGES = new HashSet<>(Arrays.asList(
             "com.google.android.apps.messaging", "com.samsung.android.messaging"));
     private static final Pattern AMOUNT = Pattern.compile("\\$\\s?\\d");
+    private static final Pattern BANCOLOMBIA_PAYMENT = Pattern.compile(
+            "compraste|compra por|pagaste|transferiste|transferencia con qr|retiraste");
     private static final long DUPLICATE_WINDOW_MS = 120_000L;
 
     /** true mientras el sistema tiene enlazado este listener en el proceso actual. */
@@ -92,16 +94,30 @@ public class PaymentNotificationListener extends NotificationListenerService {
     }
 
     /**
-     * Decisión pura del filtro (sin Android): paquete en la lista, SMS solo si menciona
-     * Bancoomeva, y un monto "$<dígito>" en título o texto (igual que el parser TS).
+     * Decisión pura del filtro (sin Android): paquete en la lista, SMS solo si es
+     * de Bancoomeva o un pago de Bancolombia, y un monto "$<dígito>" en título o texto (igual que el parser TS).
      */
     static boolean passesFilter(String packageName, String title, String text) {
         if (packageName == null) return false;
         boolean isSms = SMS_PACKAGES.contains(packageName);
         if (!isSms && !BANK_PACKAGES.contains(packageName)) return false;
         String body = (title == null ? "" : title) + "\n" + (text == null ? "" : text);
-        if (isSms && !body.toLowerCase(Locale.ROOT).contains("bancoomeva")) return false;
+        if (isSms && !isBankSms(text == null ? "" : text)) return false;
         return AMOUNT.matcher(body).find();
+    }
+
+    /**
+     * SMS de banco (se mira el texto, no el remitente): Bancoomeva, o Bancolombia solo con verbos de pago (deja fuera
+     * ingresos "Recibiste" y la publicidad, que también trae montos).
+     */
+    private static boolean isBankSms(String text) {
+        String lower = text.trim().toLowerCase(Locale.ROOT);
+        // Igual que smsBank() en parsers.ts: Bancoomeva manda si el texto empieza por su nombre
+        if (lower.startsWith("bancoomeva")) return true;
+        if (lower.contains("bancolombia")) {
+            return !lower.contains("recibiste") && BANCOLOMBIA_PAYMENT.matcher(lower).find();
+        }
+        return lower.contains("bancoomeva");
     }
 
     /** Aplica el filtro y encola. Devuelve true si se encoló. */

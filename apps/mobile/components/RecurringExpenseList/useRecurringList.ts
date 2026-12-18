@@ -8,7 +8,7 @@ export const useRecurringList = (
   onPaid?: (expense: RecurringExpense, amount: number) => void
 ) => {
   const { user } = useAuth()
-  const { expenses, isPaid, markPaid } = useRecurringExpenses()
+  const { expenses, isPaid, markPaid, unmarkPaid } = useRecurringExpenses()
   const { addTransaction } = useTransactions()
 
   const showAmountPopup = ref(false)
@@ -36,21 +36,30 @@ export const useRecurringList = (
     })
   }
 
+  /** Lista de control: solo marca; el movimiento llega por el pago capturado */
   async function handleTap(expense: RecurringExpense) {
     if (isPaid.value(expense.id)) return
-    if (expense.fixedAmount !== null) {
-      if (!await markPaid(expense.id, expense.fixedAmount)) return
-      await createTransactionFromExpense(expense, expense.fixedAmount)
-      onPaid?.(expense, expense.fixedAmount)
-      return
-    }
+    await markPaid(expense.id)
+  }
+
+  async function handleUnmark(expense: RecurringExpense) {
+    if (!isPaid.value(expense.id)) return
+    await unmarkPaid(expense.id)
+  }
+
+  /**
+   * Para pagos que no notifica el banco. Siempre pasa por la hoja de monto
+   * (prellenada si es fijo): un toque accidental no debe crear un movimiento.
+   */
+  function registerMovement(expense: RecurringExpense) {
+    if (isPaid.value(expense.id)) return
     pendingExpenseId.value = expense.id
-    popupAmount.value = null
+    popupAmount.value = expense.fixedAmount
     showAmountPopup.value = true
   }
 
-  async function confirmVariableAmount() {
-    if (!pendingExpenseId.value || popupAmount.value === null) return
+  async function confirmMovementAmount() {
+    if (!pendingExpenseId.value || popupAmount.value === null || popupAmount.value <= 0) return
     const id = pendingExpenseId.value
     const amount = popupAmount.value
     const expense = expenses.value.find(e => e.id === id)
@@ -73,7 +82,9 @@ export const useRecurringList = (
     popupAmount,
     pendingExpenseName,
     handleTap,
-    confirmVariableAmount,
+    handleUnmark,
+    registerMovement,
+    confirmMovementAmount,
     cancelAmountPopup,
   }
 }

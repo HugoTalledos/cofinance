@@ -35,6 +35,38 @@ public class PaymentNotificationListenerTest {
     }
 
     @Test
+    public void smsBancoomevaQueMencionaBancolombia() {
+        assertTrue(PaymentNotificationListener.passesFilter(SMS, "3009109898",
+                "Bancoomeva informa compra con T.Debito Visa *4219 el 2026/11/22 a las 21:15:31 en BANCOLOMBIA PSE por $12,400.00. Mas info 3009109898 opc * 3"));
+    }
+
+    @Test
+    public void smsBancolombiaCompra() {
+        assertTrue(PaymentNotificationListener.passesFilter(SMS, "85540",
+                "Bancolombia: Compraste $2.655.371,00 en RAPPIPAY con tu T.Deb *3113, el 02/11/2026 a las 09:32. Si tienes dudas, encuentranos aqui: 6045109095 o 018000931987. Estamos cerca."));
+    }
+
+    @Test
+    public void smsBancolombiaTransferencia() {
+        assertTrue(PaymentNotificationListener.passesFilter(SMS, "85540",
+                "Bancolombia: Transferiste $7,900.00 desde tu cuenta *5284 a la cuenta *3103309994 el 16/12/26 a las 12:31. ¿Dudas? Llamanos al 018000931987. Estamos cerca."));
+        assertTrue(PaymentNotificationListener.passesFilter(SMS, "85540",
+                "Realizaste una transferencia con QR por $15.000,00 desde cta 5284 a cta 2212. 10/05/2025 14:03. Dudas al 018000931987. Bancolombia"));
+    }
+
+    @Test
+    public void smsBancolombiaRecibisteSeRechaza() {
+        assertFalse(PaymentNotificationListener.passesFilter(SMS, "85540",
+                "Bancolombia: Recibiste un pago por $1,994,000.00 de EMPRESA a tu cuenta AHORROS, el 08:31 a las 18/12/2026. ¿Tienes dudas? Encuentranos aqui:018000931987. Estamos cerca"));
+    }
+
+    @Test
+    public void smsBancolombiaPublicidadSeRechaza() {
+        assertFalse(PaymentNotificationListener.passesFilter(SMS, "85540",
+                "Bancolombia: tus gastos de 2026 sumaron $12.345.678 Todo en tu informe anual en tu app"));
+    }
+
+    @Test
     public void smsSinBancoomevaSeRechaza() {
         assertFalse(PaymentNotificationListener.passesFilter(SMS, "Mamá", "Me prestas $20.000?"));
     }

@@ -3,7 +3,8 @@ import { useFirestoreDb, COLLECTIONS } from './firebase'
 import { createTransaction } from './transactions.service'
 import { getRecurringExpenses, updateRecurringExpense } from './recurring-expenses.service'
 import type { ApiResponse, MerchantCategory, PendingTransaction, TransactionInput } from '../types'
-import { extractMonthFromDate, getCurrentTimestamp, parseDateString } from '../types'
+import { extractMonthFromDate, getBillingPeriodRange, getCurrentTimestamp, parseDateString } from '../types'
+import { isPaidInPeriod } from '../analytics/period'
 
 const emptyResponse = <T>(): ApiResponse<T> => ({ data: null, error: null, loading: false })
 
@@ -122,7 +123,10 @@ export const confirmPendingTransaction = async (
   return response
 }
 
-/** Marca el recurrente con la fecha del pago, salvo que ya tenga un pago más reciente. */
+/**
+ * Marca el recurrente con la fecha del pago, salvo que ya tenga un pago más reciente.
+ * Una marca manual (lista de control) del mismo periodo se reemplaza por el pago real.
+ */
 const markRecurringPaid = async (recurringId: string, input: TransactionInput): Promise<void> => {
   const list = await getRecurringExpenses()
   if (list.error || !list.data) {
@@ -131,11 +135,15 @@ const markRecurringPaid = async (recurringId: string, input: TransactionInput): 
   }
   const existing = list.data.find(r => r.id === recurringId)
   if (!existing) return
-  const paidAt = parseDateString(input.date).getTime()
-  if (existing.lastPaidAt && existing.lastPaidAt > paidAt) return
+  const paidDate = parseDateString(input.date)
+  const paidAt = paidDate.getTime()
+  const replacesManualMark =
+    existing.lastPaidManual === true && isPaidInPeriod(existing, getBillingPeriodRange(paidDate).periodKey)
+  if (existing.lastPaidAt && existing.lastPaidAt > paidAt && !replacesManualMark) return
   const marked = await updateRecurringExpense(recurringId, {
     lastPaidAt: paidAt,
-    lastPaidAmount: input.amount
+    lastPaidAmount: input.amount,
+    lastPaidManual: false
   })
   if (marked.error) console.error('No se pudo marcar el gasto recurrente', marked.error)
 }

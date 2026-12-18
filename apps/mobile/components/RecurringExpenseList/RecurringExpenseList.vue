@@ -16,7 +16,9 @@ const {
   popupAmount,
   pendingExpenseName,
   handleTap,
-  confirmVariableAmount,
+  handleUnmark,
+  registerMovement,
+  confirmMovementAmount,
   cancelAmountPopup,
 } = useRecurringList((expense, amount) => emit('paid', expense, amount))
 
@@ -87,8 +89,15 @@ const formatShortDate = (ts: number) =>
           class="w-full h-11 bg-black text-white rounded-lg text-label-md font-semibold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all hover:bg-neutral-800 shadow-sm"
           @click="handleTap(expense)"
         >
-          <app-icon name="bolt" :size="16" />
-          Registrar pago
+          <app-icon name="check" :size="16" />
+          Marcar pagado
+        </button>
+        <button
+          type="button"
+          class="w-full h-9 text-on-surface-variant rounded-lg text-label-md active:scale-[0.98] transition-transform"
+          @click="registerMovement(expense)"
+        >
+          Registrar movimiento
         </button>
       </article>
     </section>
@@ -97,7 +106,7 @@ const formatShortDate = (ts: number) =>
       <div class="flex items-center justify-between pb-1">
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-secondary" />
-          <h3 class="text-title-md text-on-surface">Ya registrados este periodo</h3>
+          <h3 class="text-title-md text-on-surface">Pagados este periodo</h3>
         </div>
         <span class="text-label-sm text-on-surface-variant font-medium">{{ paidExpenses.length }} completados</span>
       </div>
@@ -123,15 +132,22 @@ const formatShortDate = (ts: number) =>
             {{ formatCurrency(paidAmount(expense.id)!) }}
           </span>
           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-label-sm bg-secondary-container/40 text-on-secondary-container">
-            Registrado
+            Pagado
             <app-icon name="check" :size="12" />
           </span>
+          <button
+            type="button"
+            class="text-label-sm text-on-surface-variant underline active:scale-[0.98] transition-transform"
+            @click="handleUnmark(expense)"
+          >
+            Desmarcar
+          </button>
         </div>
       </article>
     </section>
   </template>
 
-  <!-- BottomSheet: monto variable -->
+  <!-- BottomSheet: registrar movimiento -->
   <bottom-sheet
     :title="`¿Cuánto pagaste por ${pendingExpenseName}?`"
     allowClose
@@ -142,14 +158,14 @@ const formatShortDate = (ts: number) =>
       doneButton: { label: 'Confirmar', icon: 'X', enabled: true, show: true },
     }"
     @modalClose="cancelAmountPopup"
-    @modalDone="confirmVariableAmount"
+    @modalDone="confirmMovementAmount"
     @modalCancel="cancelAmountPopup"
   >
     <template #modal-content>
       <div class="pt-2">
         <input-currency
           id="variable-amount"
-          label="Monto pagado este periodo"
+          label="Monto del movimiento"
           v-model="popupAmount"
         />
       </div>

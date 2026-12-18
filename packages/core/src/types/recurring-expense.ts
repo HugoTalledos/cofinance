@@ -19,6 +19,8 @@ export interface RecurringExpense {
   lastPaidAt?: number
   /** Monto del último pago registrado. Útil sobre todo en montos variables */
   lastPaidAmount?: number | null
+  /** true si el último pago se marcó en la lista de control (sin movimiento ni fecha real) */
+  lastPaidManual?: boolean
 }
 
 export type RecurringExpenseInput = Omit<RecurringExpense, 'id' | 'createdAt'>

@@ -18,8 +18,8 @@ const paidProgress = computed(() =>
 
 const pendingLabel = computed(() => {
   const count = pendingExpenses.value.length
-  if (count === 0) return 'Todo registrado este periodo'
-  return `${count} ${count === 1 ? 'pendiente' : 'pendientes'} de registrar este periodo`
+  if (count === 0) return 'Todo pagado este periodo'
+  return `${count} ${count === 1 ? 'pendiente' : 'pendientes'} de pagar este periodo`
 })
 
 function handlePaid() {
@@ -31,7 +31,7 @@ function handlePaid() {
   <app-shell>
     <div class="pt-2 flex flex-col gap-1">
       <h2 class="font-display text-headline-lg tracking-tight">Pagos Recurrentes</h2>
-      <p class="text-body-md text-on-surface-variant">Atajos de 1 toque para registrar tus gastos habituales.</p>
+      <p class="text-body-md text-on-surface-variant">Tu lista de control de pagos habituales.</p>
     </div>
 
     <section

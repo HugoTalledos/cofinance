@@ -10,8 +10,9 @@ import {
   getMerchantCategories,
   getCreditCards,
   getRecurringExpenses,
+  linkRecurring,
 } from '@cofinance/core'
-import type { CapturedNotification, EnrichContext, PendingTransaction, TransactionInput } from '@cofinance/core'
+import type { CapturedNotification, EnrichContext, PendingTransaction, RecurringExpense, TransactionInput } from '@cofinance/core'
 import { useAuth } from '~/composables/useLogin'
 import { useSummary } from '~/composables/useSummary'
 import { paymentCapture, isCaptureAvailable } from '~/utils/paymentCapture'
@@ -173,6 +174,11 @@ export const usePendingTransactions = () => {
     pending.value = pending.value.filter(p => p.id !== id)
   }
 
+  /** Cambia (solo en memoria) el recurrente al que corresponde un pendiente */
+  const setRecurringLink = (id: string, recurring: Pick<RecurringExpense, 'id' | 'name'> | null): void => {
+    pending.value = pending.value.map(p => (p.id === id ? linkRecurring(p, recurring) : p))
+  }
+
   const confirm = async (p: PendingTransaction, input: TransactionInput): Promise<boolean> => {
     error.value = null
     try {
@@ -221,5 +227,6 @@ export const usePendingTransactions = () => {
     fetchPending,
     confirm,
     discard,
+    setRecurringLink,
   }
 }
