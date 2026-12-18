@@ -104,3 +104,15 @@ export const recurringPaymentFields = (expense: RecurringExpense): Pick<Transact
   if (expense.creditCardBank !== undefined) fields.creditCardBank = expense.creditCardBank
   return fields
 }
+
+/**
+ * Campos para marcar un recurrente como pagado sin registrar movimiento.
+ * El variable conserva su último monto: el real lo pondrá el pendiente capturado.
+ */
+export const markPaidFields = (
+  expense: RecurringExpense,
+  now: number
+): { lastPaidAt: number; lastPaidAmount: number | null } => ({
+  lastPaidAt: now,
+  lastPaidAmount: expense.fixedAmount ?? expense.lastPaidAmount ?? null
+})

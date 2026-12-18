@@ -35,6 +35,7 @@ export {
   updateRecurringExpense,
   deleteRecurringExpense,
   getRecurringExpenses,
+  clearRecurringPaid,
 } from './recurring-expenses.service'
 
 // Servicios de tarjetas de crédito (solo lectura)

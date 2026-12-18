@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Category, CreditCard, RecurringExpense } from '../types'
-import { toRecurringForm, validateRecurringForm, buildRecurringInput, buildRecurringUpdate, hasRecurringChanges, recurringPaymentFields, type RecurringForm } from './recurring-form'
+import { toRecurringForm, validateRecurringForm, buildRecurringInput, buildRecurringUpdate, hasRecurringChanges, recurringPaymentFields, markPaidFields, type RecurringForm } from './recurring-form'
 
 const rec = (fields: Partial<RecurringExpense> = {}): RecurringExpense => ({
   id: 'r1', userId: 'owner', name: 'Arriendo', categoryId: 'home', categoryName: 'Hogar',
@@ -82,5 +82,12 @@ describe('recurrentes', () => {
   it('recurringPaymentFields copia medio y tarjeta', () => {
     expect(recurringPaymentFields(rec({ paymentMethod: 'credit_card', creditCardId: 'nu', creditCardBank: 'Nu' }))).toEqual({ paymentMethod: 'credit_card', creditCardId: 'nu', creditCardBank: 'Nu' })
     expect(recurringPaymentFields(rec({ paymentMethod: 'debit_card' }))).toEqual({ paymentMethod: 'debit_card' })
+  })
+  it('markPaidFields: monto fijo usa fixedAmount', () => {
+    expect(markPaidFields(rec({ fixedAmount: 50000 }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: 50000 })
+  })
+  it('markPaidFields: variable conserva el último monto', () => {
+    expect(markPaidFields(rec({ fixedAmount: null, lastPaidAmount: 80000 }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: 80000 })
+    expect(markPaidFields(rec({ fixedAmount: null }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: null })
   })
 })
