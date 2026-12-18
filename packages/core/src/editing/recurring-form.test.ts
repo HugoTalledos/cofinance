@@ -84,10 +84,10 @@ describe('recurrentes', () => {
     expect(recurringPaymentFields(rec({ paymentMethod: 'debit_card' }))).toEqual({ paymentMethod: 'debit_card' })
   })
   it('markPaidFields: monto fijo usa fixedAmount', () => {
-    expect(markPaidFields(rec({ fixedAmount: 50000 }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: 50000 })
+    expect(markPaidFields(rec({ fixedAmount: 50000 }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: 50000, lastPaidManual: true })
   })
   it('markPaidFields: variable conserva el último monto', () => {
-    expect(markPaidFields(rec({ fixedAmount: null, lastPaidAmount: 80000 }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: 80000 })
-    expect(markPaidFields(rec({ fixedAmount: null }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: null })
+    expect(markPaidFields(rec({ fixedAmount: null, lastPaidAmount: 80000 }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: 80000, lastPaidManual: true })
+    expect(markPaidFields(rec({ fixedAmount: null }), 123)).toEqual({ lastPaidAt: 123, lastPaidAmount: null, lastPaidManual: true })
   })
 })

@@ -118,7 +118,7 @@ export const useRecurringExpenses = () => {
     const previous = expenses.value[idx]
     const lastPaid = amount === undefined
       ? markPaidFields(previous, Date.now())
-      : { lastPaidAt: Date.now(), lastPaidAmount: amount }
+      : { lastPaidAt: Date.now(), lastPaidAmount: amount, lastPaidManual: false }
     expenses.value[idx] = { ...previous, ...lastPaid }
 
     const result = await updateRecurringExpense(id, lastPaid)

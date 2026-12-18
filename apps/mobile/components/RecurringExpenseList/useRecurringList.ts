@@ -47,21 +47,18 @@ export const useRecurringList = (
     await unmarkPaid(expense.id)
   }
 
-  /** Para pagos que no notifica el banco: marca y crea el movimiento */
-  async function registerMovement(expense: RecurringExpense) {
+  /**
+   * Para pagos que no notifica el banco. Siempre pasa por la hoja de monto
+   * (prellenada si es fijo): un toque accidental no debe crear un movimiento.
+   */
+  function registerMovement(expense: RecurringExpense) {
     if (isPaid.value(expense.id)) return
-    if (expense.fixedAmount !== null) {
-      if (!await markPaid(expense.id, expense.fixedAmount)) return
-      await createTransactionFromExpense(expense, expense.fixedAmount)
-      onPaid?.(expense, expense.fixedAmount)
-      return
-    }
     pendingExpenseId.value = expense.id
-    popupAmount.value = null
+    popupAmount.value = expense.fixedAmount
     showAmountPopup.value = true
   }
 
-  async function confirmVariableAmount() {
+  async function confirmMovementAmount() {
     if (!pendingExpenseId.value || popupAmount.value === null || popupAmount.value <= 0) return
     const id = pendingExpenseId.value
     const amount = popupAmount.value
@@ -87,7 +84,7 @@ export const useRecurringList = (
     handleTap,
     handleUnmark,
     registerMovement,
-    confirmVariableAmount,
+    confirmMovementAmount,
     cancelAmountPopup,
   }
 }

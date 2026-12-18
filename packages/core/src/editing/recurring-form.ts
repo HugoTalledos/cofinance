@@ -112,7 +112,8 @@ export const recurringPaymentFields = (expense: RecurringExpense): Pick<Transact
 export const markPaidFields = (
   expense: RecurringExpense,
   now: number
-): { lastPaidAt: number; lastPaidAmount: number | null } => ({
+): { lastPaidAt: number; lastPaidAmount: number | null; lastPaidManual: true } => ({
   lastPaidAt: now,
-  lastPaidAmount: expense.fixedAmount ?? expense.lastPaidAmount ?? null
+  lastPaidAmount: expense.fixedAmount ?? expense.lastPaidAmount ?? null,
+  lastPaidManual: true
 })

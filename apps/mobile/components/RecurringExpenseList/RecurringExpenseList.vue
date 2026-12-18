@@ -18,7 +18,7 @@ const {
   handleTap,
   handleUnmark,
   registerMovement,
-  confirmVariableAmount,
+  confirmMovementAmount,
   cancelAmountPopup,
 } = useRecurringList((expense, amount) => emit('paid', expense, amount))
 
@@ -147,7 +147,7 @@ const formatShortDate = (ts: number) =>
     </section>
   </template>
 
-  <!-- BottomSheet: monto variable -->
+  <!-- BottomSheet: registrar movimiento -->
   <bottom-sheet
     :title="`¿Cuánto pagaste por ${pendingExpenseName}?`"
     allowClose
@@ -158,14 +158,14 @@ const formatShortDate = (ts: number) =>
       doneButton: { label: 'Confirmar', icon: 'X', enabled: true, show: true },
     }"
     @modalClose="cancelAmountPopup"
-    @modalDone="confirmVariableAmount"
+    @modalDone="confirmMovementAmount"
     @modalCancel="cancelAmountPopup"
   >
     <template #modal-content>
       <div class="pt-2">
         <input-currency
           id="variable-amount"
-          label="Monto pagado este periodo"
+          label="Monto del movimiento"
           v-model="popupAmount"
         />
       </div>
