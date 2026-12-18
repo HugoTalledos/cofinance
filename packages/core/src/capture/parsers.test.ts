@@ -29,6 +29,10 @@ describe('parseCapture', () => {
     expect(parseCapture(n(sms, '3009109898', bcoText('T.Credito'), new Date(2026, 10, 25).getTime())))
       .toEqual({ source: 'bancoomeva', kind: 'purchase', amount: 12400, description: 'GOPASS', date: '2026-11-22', paymentMethod: 'credit_card', matched: true })
   })
+  it('bancoomeva que menciona a Bancolombia sigue siendo bancoomeva', () => {
+    expect(parseCapture(n(sms, '3009109898', 'Bancoomeva informa compra con T.Debito Visa *4219 el 2026/11/22 a las 21:15:31 en BANCOLOMBIA PSE por $12,400.00. Mas info 3009109898 opc * 3')))
+      .toMatchObject({ source: 'bancoomeva', amount: 12400, description: 'BANCOLOMBIA PSE', matched: true })
+  })
   it('bancoomeva débito', () => {
     expect(parseCapture(n(sms, '3009109898', bcoText('T.Debito'))).paymentMethod).toBe('debit_card')
   })

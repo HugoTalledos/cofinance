@@ -102,15 +102,18 @@ public class PaymentNotificationListener extends NotificationListenerService {
         boolean isSms = SMS_PACKAGES.contains(packageName);
         if (!isSms && !BANK_PACKAGES.contains(packageName)) return false;
         String body = (title == null ? "" : title) + "\n" + (text == null ? "" : text);
-        if (isSms && !isBankSms(body.toLowerCase(Locale.ROOT))) return false;
+        if (isSms && !isBankSms(text == null ? "" : text)) return false;
         return AMOUNT.matcher(body).find();
     }
 
     /**
-     * SMS de banco: Bancoomeva, o Bancolombia solo con verbos de pago (deja fuera
+     * SMS de banco (se mira el texto, no el remitente): Bancoomeva, o Bancolombia solo con verbos de pago (deja fuera
      * ingresos "Recibiste" y la publicidad, que también trae montos).
      */
-    private static boolean isBankSms(String lower) {
+    private static boolean isBankSms(String text) {
+        String lower = text.trim().toLowerCase(Locale.ROOT);
+        // Igual que smsBank() en parsers.ts: Bancoomeva manda si el texto empieza por su nombre
+        if (lower.startsWith("bancoomeva")) return true;
         if (lower.contains("bancolombia")) {
             return !lower.contains("recibiste") && BANCOLOMBIA_PAYMENT.matcher(lower).find();
         }

@@ -35,6 +35,12 @@ public class PaymentNotificationListenerTest {
     }
 
     @Test
+    public void smsBancoomevaQueMencionaBancolombia() {
+        assertTrue(PaymentNotificationListener.passesFilter(SMS, "3009109898",
+                "Bancoomeva informa compra con T.Debito Visa *4219 el 2026/11/22 a las 21:15:31 en BANCOLOMBIA PSE por $12,400.00. Mas info 3009109898 opc * 3"));
+    }
+
+    @Test
     public void smsBancolombiaCompra() {
         assertTrue(PaymentNotificationListener.passesFilter(SMS, "85540",
                 "Bancolombia: Compraste $2.655.371,00 en RAPPIPAY con tu T.Deb *3113, el 02/11/2026 a las 09:32. Si tienes dudas, encuentranos aqui: 6045109095 o 018000931987. Estamos cerca."));

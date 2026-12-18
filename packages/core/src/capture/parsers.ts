@@ -54,12 +54,23 @@ function parseBancolombia(body: string): Omit<ParsedPayment, 'source' | 'payment
   return null
 }
 
+/**
+ * Banco de un SMS. Un texto que empieza por "Bancoomeva" es de Bancoomeva aunque
+ * nombre a Bancolombia (p. ej. PSE); si no, manda Bancolombia, que puede nombrar a
+ * Bancoomeva como destino de un pago. Debe coincidir con el filtro nativo.
+ */
+function smsBank(text: string): CaptureSource {
+  const lower = text.trim().toLowerCase()
+  if (lower.startsWith('bancoomeva')) return 'bancoomeva'
+  if (/\bbancolombia\b/.test(lower)) return 'bancolombia'
+  return lower.includes('bancoomeva') ? 'bancoomeva' : 'unknown'
+}
+
 export function parseCapture(n: CapturedNotification): ParsedPayment {
   const mapped = CAPTURE_SOURCES[n.packageName]
   const body = `${n.title}\n${n.text}`
   const source: CaptureSource = mapped === 'sms'
-    // Bancolombia primero: sus SMS pueden nombrar a Bancoomeva como destino de un pago
-    ? (/\bbancolombia\b/i.test(body) ? 'bancolombia' : /bancoomeva/i.test(body) ? 'bancoomeva' : 'unknown')
+    ? smsBank(n.text)
     : (mapped ?? 'unknown')
   const defaultDate = formatDateToString(new Date(n.postTime))
 
