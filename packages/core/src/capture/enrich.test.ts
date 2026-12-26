@@ -29,6 +29,12 @@ describe('buildPendingTransaction', () => {
     const p = buildPendingTransaction(nu(), { ...empty, cards: [nuCard] })
     expect(p).toMatchObject({ creditCardId: 'c1', creditCardBank: 'NU Colombia', merchantKey: 'tienda d1 tunja cr' })
   })
+  it('compra de RappiCard asigna la tarjeta Rappi', () => {
+    const p = buildPendingTransaction(
+      n('com.grability.rappi', 'RappiCard | Compra exitosa', 'Tu compra en ISHA MODA por $ 144.000 fue exitosa. Consulta los detalles de tu compra en tus transacciones.'),
+      { ...empty, cards: [nuCard, { id: 'c3', bank: 'Rappi' } as CreditCard] })
+    expect(p).toMatchObject({ creditCardId: 'c3', creditCardBank: 'Rappi', merchantKey: 'isha moda' })
+  })
   it('sin tarjeta del banco', () => {
     const p = buildPendingTransaction(nu(), { ...empty, cards: [{ id: 'x', bank: 'Bancolombia' } as CreditCard] })
     expect(p.creditCardId).toBeUndefined()

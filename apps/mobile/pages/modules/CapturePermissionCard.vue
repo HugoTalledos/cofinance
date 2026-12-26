@@ -5,7 +5,7 @@ defineEmits<{ enable: [] }>()
 <template>
   <div class="bg-surface-container rounded-xl p-4 flex flex-col gap-3">
     <p class="text-body-md text-on-surface">
-      Cofinance lee solo las notificaciones de pago de Nu, Nequi y los SMS de Bancoomeva. Las demás se ignoran y no se guardan.
+      Cofinance lee solo las notificaciones de pago de Nu, Nequi y RappiCard, y los SMS de Bancoomeva y Bancolombia. Las demás se ignoran y no se guardan.
     </p>
     <button
       type="button"

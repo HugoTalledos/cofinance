@@ -6,6 +6,7 @@ import type { CapturedNotification, CaptureSource, ParsedPayment } from './types
 export const CAPTURE_SOURCES: Record<string, Exclude<CaptureSource, 'unknown'> | 'sms'> = {
   'com.nu.production': 'nu',
   'com.nequi.MobileApp': 'nequi',
+  'com.grability.rappi': 'rappi',
   'com.google.android.apps.messaging': 'sms',
   'com.samsung.android.messaging': 'sms',
 }
@@ -13,6 +14,7 @@ export const CAPTURE_SOURCES: Record<string, Exclude<CaptureSource, 'unknown'> |
 const NU_PURCHASE = /Tu compra en (.+?) por (\$[\d.,]+)/i
 const NU_TRANSFER = /Le enviaste a (.+?) en su cuenta de (.+?)\./i
 const NEQUI_TRANSFER = /env[ií]o de plata por (\$[\d.,]+)/i
+const RAPPI_PURCHASE = /Tu compra en (.+?) por (\$\s?[\d.,]+) fue exitosa/i
 const BANCOOMEVA = /con T\.?\s?(Cr[eé]dito|D[eé]bito).*? el (\d{4})\/(\d{2})\/(\d{2}).*? en (.+?) por (\$[\d.,]+)/i
 
 // Bancolombia: fecha DD/MM/AA(AA). En cada patrón: monto, [detalle], día, mes, año.
@@ -87,6 +89,11 @@ export function parseCapture(n: CapturedNotification): ParsedPayment {
     const m = body.match(NEQUI_TRANSFER)
     if (m) {
       return { source, kind: 'transfer', amount: parseAmount(m[1]), description: 'Envío de plata', date: defaultDate, paymentMethod: 'debit_card', matched: true }
+    }
+  } else if (source === 'rappi') {
+    const m = body.match(RAPPI_PURCHASE)
+    if (m) {
+      return { source, kind: 'purchase', amount: parseAmount(m[2]), description: m[1].trim(), date: defaultDate, paymentMethod: 'credit_card', matched: true }
     }
   } else if (source === 'bancoomeva') {
     const m = body.match(BANCOOMEVA)

@@ -28,11 +28,15 @@ import java.util.regex.Pattern;
  * La lista de paquetes debe mantenerse igual que CAPTURE_SOURCES en TS.
  */
 public class PaymentNotificationListener extends NotificationListenerService {
+    private static final String RAPPI_PACKAGE = "com.grability.rappi";
     private static final Set<String> BANK_PACKAGES = new HashSet<>(Arrays.asList(
-            "com.nu.production", "com.nequi.MobileApp"));
+            "com.nu.production", "com.nequi.MobileApp", RAPPI_PACKAGE));
     private static final Set<String> SMS_PACKAGES = new HashSet<>(Arrays.asList(
             "com.google.android.apps.messaging", "com.samsung.android.messaging"));
-    private static final Pattern AMOUNT = Pattern.compile("\\$\\s?\\d");
+    private static final Pattern AMOUNT = Pattern.compile("\\$[\\s\\u00a0]?\\d");
+    /** La app de Rappi también manda publicidad con montos: solo pasan las compras con RappiCard. */
+    private static final Pattern RAPPI_PURCHASE = Pattern.compile(
+            "tu compra en .+ por \\$.+ fue exitosa", Pattern.CASE_INSENSITIVE);
     private static final Pattern BANCOLOMBIA_PAYMENT = Pattern.compile(
             "compraste|compra por|pagaste|transferiste|transferencia con qr|retiraste");
     private static final long DUPLICATE_WINDOW_MS = 120_000L;
@@ -95,7 +99,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
 
     /**
      * Decisión pura del filtro (sin Android): paquete en la lista, SMS solo si es
-     * de Bancoomeva o un pago de Bancolombia, y un monto "$<dígito>" en título o texto (igual que el parser TS).
+     * de Bancoomeva o un pago de Bancolombia, Rappi solo si es una compra con RappiCard, y un monto "$<dígito>" en título o texto (igual que el parser TS).
      */
     static boolean passesFilter(String packageName, String title, String text) {
         if (packageName == null) return false;
@@ -103,6 +107,7 @@ public class PaymentNotificationListener extends NotificationListenerService {
         if (!isSms && !BANK_PACKAGES.contains(packageName)) return false;
         String body = (title == null ? "" : title) + "\n" + (text == null ? "" : text);
         if (isSms && !isBankSms(text == null ? "" : text)) return false;
+        if (RAPPI_PACKAGE.equals(packageName) && !RAPPI_PURCHASE.matcher(body).find()) return false;
         return AMOUNT.matcher(body).find();
     }
 

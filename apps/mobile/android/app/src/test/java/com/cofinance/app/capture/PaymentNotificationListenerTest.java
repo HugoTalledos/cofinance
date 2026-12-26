@@ -8,6 +8,7 @@ import org.junit.Test;
 public class PaymentNotificationListenerTest {
     private static final String NU = "com.nu.production";
     private static final String NEQUI = "com.nequi.MobileApp";
+    private static final String RAPPI = "com.grability.rappi";
     private static final String SMS = "com.google.android.apps.messaging";
 
     @Test
@@ -26,6 +27,26 @@ public class PaymentNotificationListenerTest {
     public void nequiEnvio() {
         assertTrue(PaymentNotificationListener.passesFilter(NEQUI, "Envío de plata exitoso",
                 "Te contamos que el envío de plata por $1.000 fue exitoso. Puedes revisar en tus movimientos"));
+    }
+
+    @Test
+    public void rappiCardCompra() {
+        assertTrue(PaymentNotificationListener.passesFilter(RAPPI, "RappiCard | Compra exitosa",
+                "Tu compra en ISHA MODA por $ 144.000 fue exitosa. Consulta los detalles de tu compra en tus transacciones."));
+    }
+
+    @Test
+    public void rappiCardCompraConEspacioDuroEnElMonto() {
+        assertTrue(PaymentNotificationListener.passesFilter(RAPPI, "RappiCard | Compra exitosa",
+                "Tu compra en ISHA MODA por $\u00a0144.000 fue exitosa. Consulta los detalles de tu compra en tus transacciones."));
+    }
+
+    @Test
+    public void rappiPublicidadSeRechaza() {
+        assertFalse(PaymentNotificationListener.passesFilter(RAPPI, "¡Cupón de $20.000!",
+                "Úsalo hoy en tu compra en restaurantes desde $40.000"));
+        assertFalse(PaymentNotificationListener.passesFilter(RAPPI, "Pide tu RappiCard",
+                "Recibe $50.000 en tu primera compra"));
     }
 
     @Test

@@ -25,6 +25,11 @@ describe('parseCapture', () => {
       'Te contamos que el envío de plata por $1.000 fue exitoso. Puedes revisar en tus movimientos')))
       .toMatchObject({ source: 'nequi', kind: 'transfer', amount: 1000, description: 'Envío de plata', paymentMethod: 'debit_card', matched: true })
   })
+  it('rappicard compra', () => {
+    expect(parseCapture(n('com.grability.rappi', 'RappiCard | Compra exitosa',
+      'Tu compra en ISHA MODA por $ 144.000 fue exitosa. Consulta los detalles de tu compra en tus transacciones.')))
+      .toEqual({ source: 'rappi', kind: 'purchase', amount: 144000, description: 'ISHA MODA', date: '2026-11-22', paymentMethod: 'credit_card', matched: true })
+  })
   it('bancoomeva usa fecha del texto', () => {
     expect(parseCapture(n(sms, '3009109898', bcoText('T.Credito'), new Date(2026, 10, 25).getTime())))
       .toEqual({ source: 'bancoomeva', kind: 'purchase', amount: 12400, description: 'GOPASS', date: '2026-11-22', paymentMethod: 'credit_card', matched: true })
